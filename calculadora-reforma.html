@@ -1,0 +1,1645 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculadora da Reforma Tributária: Compras e Precificação</title>
+<meta name="description" content="Simulador para contadores: de quem comprar e por quanto vender na transição para IBS e CBS.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   TOKENS DE COR E TIPOGRAFIA
+   Tema escuro é o padrão; o claro é ativado por data-theme="light".
+   ============================================================ */
+:root{
+  --font:'Plus Jakarta Sans', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --moss:#3F6B4F; --gold:#C9A54C;
+  --radius:20px; --radius-sm:12px;
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+:root, [data-theme="dark"]{
+  --bg:#0A100D; --bg-glow1:rgba(63,107,79,.30); --bg-glow2:rgba(201,165,76,.10);
+  --card:rgba(24,34,28,.62); --card-strong:rgba(30,42,35,.85);
+  --border:rgba(255,255,255,.08); --border-strong:rgba(255,255,255,.16);
+  --text:#E9EEEA; --muted:#9CABA2; --faint:#6E7D75;
+  --primary:#3F6B4F; --primary-ink:#8FC6A3; --primary-soft:rgba(63,107,79,.24);
+  --gold-ink:#DDBE68; --gold-soft:rgba(201,165,76,.13);
+  --danger:#EE776E; --danger-soft:rgba(238,119,110,.12);
+  --input:rgba(255,255,255,.045); --input-focus:rgba(255,255,255,.07);
+  --shadow:0 18px 40px -18px rgba(0,0,0,.6), 0 2px 6px rgba(0,0,0,.25);
+  /* cores dos gráficos (validadas para daltonismo sobre fundo escuro) */
+  --c-cost:#2C8A53; --c-tax:#B08C36; --c-muted:#4F5D55; --c-total:#C9D3CD; --c-grid:rgba(255,255,255,.07); --c-label:#C9D3CD;
+}
+[data-theme="light"]{
+  --bg:#F2F4EF; --bg-glow1:rgba(63,107,79,.16); --bg-glow2:rgba(201,165,76,.14);
+  --card:rgba(255,255,255,.72); --card-strong:rgba(255,255,255,.95);
+  --border:rgba(22,40,30,.09); --border-strong:rgba(22,40,30,.18);
+  --text:#15201A; --muted:#55635A; --faint:#89958D;
+  --primary:#3F6B4F; --primary-ink:#2E5A3E; --primary-soft:rgba(63,107,79,.10);
+  --gold-ink:#86661B; --gold-soft:rgba(201,165,76,.16);
+  --danger:#C2412F; --danger-soft:rgba(194,65,47,.08);
+  --input:rgba(255,255,255,.9); --input-focus:#fff;
+  --shadow:0 18px 40px -22px rgba(30,50,40,.25), 0 2px 6px rgba(30,50,40,.05);
+  --c-cost:#2E7D4F; --c-tax:#B08A2E; --c-muted:#C3CCC6; --c-total:#2A3830; --c-grid:rgba(22,40,30,.08); --c-label:#3A4840;
+}
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0; font-family:var(--font); background:var(--bg); color:var(--text);
+  font-size:15px; line-height:1.5; min-height:100vh; overflow-x:hidden;
+  transition:background .4s var(--ease), color .4s var(--ease);
+}
+.bg-glow{position:fixed; inset:0; pointer-events:none; z-index:0;
+  background:
+    radial-gradient(900px 500px at 10% -10%, var(--bg-glow1), transparent 60%),
+    radial-gradient(700px 420px at 100% 0%, var(--bg-glow2), transparent 60%),
+    radial-gradient(800px 600px at 50% 110%, var(--bg-glow1), transparent 65%);
+}
+.wrap{position:relative; z-index:1; max-width:1240px; margin:0 auto; padding:0 16px}
+h1,h2,h3,h4{margin:0; letter-spacing:-.01em}
+button{font-family:inherit}
+[hidden]{display:none !important}
+
+/* ---------- Topo ---------- */
+.topbar{display:flex; align-items:center; justify-content:space-between; gap:16px; padding:22px 0 14px; flex-wrap:wrap}
+.brand{display:flex; align-items:center; gap:14px; min-width:0}
+.logo{width:46px; height:46px; border-radius:14px; flex:none; display:grid; place-items:center;
+  background:linear-gradient(145deg, #4C7F5F, #2C4D38); box-shadow:inset 0 1px 0 rgba(255,255,255,.2), 0 8px 20px -8px rgba(63,107,79,.7)}
+.logo svg{width:24px; height:24px}
+.brand h1{font-size:clamp(17px, 2.2vw, 22px); font-weight:800}
+.brand p{margin:2px 0 0; color:var(--muted); font-size:13px}
+.brand p b{color:var(--gold-ink); font-weight:600}
+.top-actions{display:flex; gap:8px; flex-wrap:wrap}
+
+.btn{display:inline-flex; align-items:center; gap:8px; border:1px solid var(--border-strong); background:var(--card);
+  color:var(--text); padding:10px 16px; border-radius:12px; font-weight:600; font-size:14px; cursor:pointer;
+  backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+  transition:transform .15s var(--ease), background .2s, border-color .2s}
+.btn:hover{border-color:var(--primary-ink); transform:translateY(-1px)}
+.btn:active{transform:translateY(0)}
+.btn svg{width:16px; height:16px}
+.btn.primary{background:linear-gradient(145deg,#4A7D5C,#355C43); border-color:transparent; color:#fff; box-shadow:0 10px 24px -12px rgba(63,107,79,.9)}
+.btn.gold{background:linear-gradient(145deg,#D4B262,#B48F35); border-color:transparent; color:#1D1708; box-shadow:0 10px 24px -12px rgba(201,165,76,.8)}
+.btn.sm{padding:7px 12px; font-size:13px; border-radius:10px}
+.btn:disabled{opacity:.45; cursor:not-allowed; transform:none}
+.icon-btn{width:40px; height:40px; border-radius:12px; border:1px solid var(--border-strong); background:var(--card); color:var(--text);
+  display:grid; place-items:center; cursor:pointer; backdrop-filter:blur(12px); transition:border-color .2s}
+.icon-btn:hover{border-color:var(--primary-ink)}
+.icon-btn svg{width:18px; height:18px}
+.icon-btn.sm{width:30px; height:30px; border-radius:9px; font-size:18px; line-height:1}
+
+/* ---------- Abas ---------- */
+.tabs{position:sticky; top:0; z-index:20; padding:10px 0; margin-bottom:8px;
+  background:linear-gradient(var(--bg) 70%, transparent)}
+.tablist{display:flex; gap:6px; padding:6px; border-radius:16px; background:var(--card); border:1px solid var(--border);
+  backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); overflow-x:auto; scrollbar-width:none}
+.tablist::-webkit-scrollbar{display:none}
+.tab{flex:1 0 auto; display:flex; align-items:center; justify-content:center; gap:8px; padding:11px 16px; border-radius:11px; border:0;
+  background:transparent; color:var(--muted); font-weight:600; font-size:14px; cursor:pointer; white-space:nowrap; transition:all .25s var(--ease)}
+.tab .n{width:22px; height:22px; border-radius:7px; display:grid; place-items:center; font-size:12px; background:var(--input); border:1px solid var(--border)}
+.tab:hover{color:var(--text)}
+.tab.active{background:var(--primary); color:#fff; box-shadow:0 8px 20px -10px rgba(63,107,79,.9)}
+.tab.active .n{background:rgba(255,255,255,.18); border-color:transparent}
+
+.panel{display:none; animation:fadeUp .45s var(--ease)}
+.panel.active{display:block}
+@keyframes fadeUp{from{opacity:0; transform:translateY(8px)} to{opacity:1; transform:none}}
+
+/* ---------- KPIs ---------- */
+.kpis{display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:14px; margin:6px 0 18px}
+.kpi{position:relative; overflow:hidden; padding:18px 20px; border-radius:var(--radius); background:var(--card); border:1px solid var(--border);
+  backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); box-shadow:var(--shadow); min-width:0}
+.kpi::after{content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+  background:linear-gradient(135deg, rgba(255,255,255,.06), transparent 40%)}
+.kpi .lbl{font-size:12.5px; color:var(--muted); font-weight:600; display:flex; align-items:center; gap:6px}
+.kpi .val{font-size:clamp(20px, 2.6vw, 28px); font-weight:800; letter-spacing:-.02em; margin-top:6px; line-height:1.15; overflow-wrap:anywhere;
+  font-variant-numeric:tabular-nums}
+.kpi .sub{font-size:12.5px; color:var(--muted); margin-top:4px}
+.kpi.hero{background:linear-gradient(145deg, rgba(63,107,79,.55), rgba(40,70,52,.35)); border-color:rgba(143,198,163,.25)}
+[data-theme="light"] .kpi.hero{background:linear-gradient(145deg, #3F6B4F, #2F5440); color:#fff}
+[data-theme="light"] .kpi.hero .lbl, [data-theme="light"] .kpi.hero .sub{color:rgba(255,255,255,.8)}
+.kpi.goldk .val{color:var(--gold-ink)}
+.up{color:var(--danger)} .down{color:var(--primary-ink)}
+.flash{animation:flash .6s var(--ease)}
+@keyframes flash{0%{text-shadow:0 0 0 transparent} 30%{text-shadow:0 0 18px rgba(201,165,76,.55)} 100%{text-shadow:0 0 0 transparent}}
+
+/* ---------- Cartões e grade ---------- */
+.grid{display:grid; gap:16px}
+.g2{grid-template-columns:repeat(2, minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3, minmax(0,1fr))}
+.card{position:relative; padding:22px; border-radius:var(--radius); background:var(--card); border:1px solid var(--border);
+  backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); box-shadow:var(--shadow); min-width:0}
+.card h3{font-size:16px; font-weight:700; display:flex; align-items:center; gap:8px; margin-bottom:4px}
+.card .desc{color:var(--muted); font-size:13.5px; margin:0 0 16px}
+.span2{grid-column:span 2}
+.section-title{display:flex; align-items:center; justify-content:space-between; gap:12px; margin:26px 0 12px; flex-wrap:wrap}
+.section-title h2{font-size:18px; font-weight:800}
+
+/* ---------- Campos ---------- */
+.fields{display:grid; grid-template-columns:repeat(auto-fill, minmax(180px,1fr)); gap:14px}
+.field{min-width:0}
+.field label{display:flex; align-items:center; gap:6px; font-size:12.5px; font-weight:600; color:var(--muted); margin-bottom:6px}
+.input-wrap{display:flex; align-items:center; border:1px solid var(--border-strong); border-radius:var(--radius-sm); background:var(--input);
+  transition:border-color .2s, box-shadow .2s, background .2s}
+.input-wrap:focus-within{border-color:var(--primary-ink); box-shadow:0 0 0 4px var(--primary-soft); background:var(--input-focus)}
+.input-wrap.invalid{border-color:var(--danger); box-shadow:0 0 0 4px var(--danger-soft)}
+.adorn{padding:0 0 0 12px; color:var(--faint); font-size:13.5px; font-weight:600; white-space:nowrap}
+.adorn.suf{padding:0 12px 0 0}
+.input-wrap input, .input-wrap select{flex:1; min-width:0; width:100%; border:0; outline:0; background:transparent; color:var(--text);
+  font:600 15px var(--font); padding:11px 12px; font-variant-numeric:tabular-nums}
+.input-wrap select{cursor:pointer; appearance:none; -webkit-appearance:none; padding-right:34px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239CABA2' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat; background-position:right 12px center}
+.input-wrap select option{background:#16201B; color:#E9EEEA}
+[data-theme="light"] .input-wrap select option{background:#fff; color:#15201A}
+.err{color:var(--danger); font-size:12px; margin-top:5px; min-height:0}
+.err:empty{display:none}
+.hint{color:var(--muted); font-size:13px; margin:10px 0 0}
+
+/* tooltip "i" */
+.tip{display:inline-grid; place-items:center; width:17px; height:17px; border-radius:50%; flex:none;
+  border:1px solid var(--border-strong); color:var(--muted); font:700 10.5px/1 Georgia, serif; font-style:italic; cursor:help;
+  transition:all .2s}
+.tip:hover, .tip:focus{color:#1D1708; background:var(--gold); border-color:var(--gold); outline:0}
+#tooltip{position:fixed; z-index:100; max-width:290px; padding:11px 13px; border-radius:12px; font-size:13px; line-height:1.45;
+  background:var(--card-strong); color:var(--text); border:1px solid var(--border-strong); box-shadow:0 18px 40px -12px rgba(0,0,0,.45);
+  backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); pointer-events:none; opacity:0; transform:translateY(4px);
+  transition:opacity .15s, transform .15s}
+#tooltip.show{opacity:1; transform:none}
+
+/* segmentado e cartões de escolha */
+.seg{display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:6px}
+.seg button{min-width:0; padding:10px 6px; border-radius:11px; border:1px solid var(--border-strong); background:var(--input);
+  color:var(--text); font-weight:700; font-size:14px; cursor:pointer; transition:all .2s var(--ease); font-variant-numeric:tabular-nums}
+.seg button small{display:block; font-size:10.5px; font-weight:600; color:var(--muted); margin-top:1px}
+.seg button:hover{border-color:var(--primary-ink)}
+.seg button.active{background:var(--primary); border-color:var(--primary); color:#fff}
+.seg button.active small{color:rgba(255,255,255,.75)}
+.choices{display:grid; gap:10px}
+.choice{display:flex; gap:12px; align-items:flex-start; text-align:left; padding:13px 14px; border-radius:14px; border:1px solid var(--border-strong);
+  background:var(--input); color:var(--text); cursor:pointer; transition:all .2s var(--ease); width:100%}
+.choice:hover{border-color:var(--primary-ink)}
+.choice .dot{width:18px; height:18px; border-radius:50%; border:2px solid var(--border-strong); flex:none; margin-top:2px; transition:all .2s}
+.choice b{display:block; font-size:14px}
+.choice span{display:block; font-size:12.5px; color:var(--muted); margin-top:2px}
+.choice.active{border-color:var(--primary-ink); background:var(--primary-soft)}
+.choice.active .dot{border-color:var(--primary-ink); background:var(--primary-ink); box-shadow:inset 0 0 0 3px var(--card-strong)}
+.check{display:flex; align-items:flex-start; gap:10px; margin-top:14px; font-size:13.5px; color:var(--muted); cursor:pointer}
+.check input{width:18px; height:18px; accent-color:var(--moss); margin-top:2px; flex:none}
+.switch{display:inline-flex; align-items:center; gap:10px; cursor:pointer; font-size:13.5px; font-weight:600; color:var(--muted)}
+.switch input{position:absolute; opacity:0; pointer-events:none}
+.switch .trk{width:42px; height:24px; border-radius:20px; background:var(--border-strong); position:relative; transition:background .2s}
+.switch .trk::after{content:""; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; transition:transform .25s var(--ease)}
+.switch input:checked + .trk{background:var(--moss)}
+.switch input:checked + .trk::after{transform:translateX(18px)}
+.switch input:focus-visible + .trk{box-shadow:0 0 0 4px var(--primary-soft)}
+
+/* avisos */
+.notice{display:flex; gap:12px; align-items:flex-start; padding:14px 16px; border-radius:14px; font-size:13.5px; margin-bottom:16px;
+  border:1px solid; line-height:1.5}
+.notice svg{width:18px; height:18px; flex:none; margin-top:1px}
+.notice.gold{background:var(--gold-soft); border-color:rgba(201,165,76,.35); color:var(--text)}
+.notice.gold svg{color:var(--gold-ink)}
+.notice.info{background:var(--primary-soft); border-color:rgba(143,198,163,.25)}
+.notice.info svg{color:var(--primary-ink)}
+.notice.alert{background:var(--danger-soft); border-color:rgba(238,119,110,.4)}
+.notice.alert svg{color:var(--danger)}
+.notice b{font-weight:700}
+
+/* ---------- Fornecedores ---------- */
+.sup-grid{display:grid; grid-template-columns:repeat(auto-fill, minmax(330px,1fr)); gap:16px}
+.sup{transition:border-color .3s, box-shadow .3s, transform .3s var(--ease)}
+.sup.win{border-color:rgba(201,165,76,.6); box-shadow:0 0 0 1px rgba(201,165,76,.35), 0 22px 48px -22px rgba(201,165,76,.45)}
+.sup-head{display:flex; align-items:center; gap:10px; margin-bottom:14px}
+.sup-idx{width:32px; height:32px; border-radius:10px; display:grid; place-items:center; font-weight:800; flex:none;
+  background:var(--primary-soft); color:var(--primary-ink); border:1px solid var(--border)}
+.sup.win .sup-idx{background:var(--gold); color:#1D1708}
+.sup-name{flex:1; min-width:0; border:0; border-bottom:1px dashed var(--border-strong); background:transparent; color:var(--text);
+  font:700 16px var(--font); padding:4px 2px; outline:0}
+.sup-name:focus{border-bottom-color:var(--primary-ink)}
+.badge{display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:20px; font-size:11.5px; font-weight:800; white-space:nowrap}
+.badge.win{background:linear-gradient(145deg,#D9B968,#B48F35); color:#1D1708; box-shadow:0 6px 16px -6px rgba(201,165,76,.8); animation:pop .4s var(--ease)}
+.sup .badge.win{position:absolute; top:-12px; right:18px}
+.badge.soft{background:var(--input); border:1px solid var(--border-strong); color:var(--muted)}
+@keyframes pop{from{transform:scale(.7); opacity:0} to{transform:none; opacity:1}}
+.sup .fields{grid-template-columns:repeat(2, minmax(0,1fr))}
+.sup-res{display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; margin-top:16px; padding-top:14px; border-top:1px solid var(--border)}
+.sup-res div{min-width:0}
+.sup-res small{display:block; color:var(--muted); font-size:11.5px; font-weight:600}
+.sup-res strong{font-size:15px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
+.add-card{display:grid; place-items:center; min-height:160px; border:1.5px dashed var(--border-strong); border-radius:var(--radius);
+  background:transparent; color:var(--muted); font-weight:700; cursor:pointer; transition:all .2s; gap:6px; padding:20px; font-size:14px}
+.add-card:hover:not(:disabled){border-color:var(--primary-ink); color:var(--primary-ink); background:var(--primary-soft)}
+.add-card:disabled{opacity:.4; cursor:not-allowed}
+
+/* ---------- Tabelas ---------- */
+.table-wrap{overflow-x:auto; border-radius:14px; border:1px solid var(--border)}
+table{width:100%; border-collapse:collapse; font-size:13.5px; font-variant-numeric:tabular-nums}
+th, td{padding:11px 14px; text-align:right; white-space:nowrap; border-bottom:1px solid var(--border)}
+th{font-size:11.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); font-weight:700; background:var(--input)}
+th:first-child, td:first-child{text-align:left}
+tr:last-child td{border-bottom:0}
+tr.win td{background:var(--gold-soft)}
+td.strong{font-weight:800}
+.cmp td{white-space:normal}
+.cmp td:first-child{color:var(--muted); font-weight:600}
+.cmp tr.total td{font-weight:800; font-size:15px; color:var(--text); background:var(--primary-soft)}
+.cmp .col-new{color:var(--text)}
+
+/* frases e destaques */
+.say{padding:18px 20px; border-radius:16px; background:linear-gradient(135deg, var(--primary-soft), var(--gold-soft)); border:1px solid var(--border-strong);
+  font-size:15px; line-height:1.6}
+.say b{font-weight:800}
+.mini-stats{display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:10px; margin-top:16px}
+.mini{padding:12px 14px; border-radius:14px; background:var(--input); border:1px solid var(--border)}
+.mini small{display:block; color:var(--muted); font-size:11.5px; font-weight:600}
+.mini strong{font-size:17px; font-variant-numeric:tabular-nums}
+.stack{display:flex; height:14px; border-radius:8px; overflow:hidden; gap:2px; margin:14px 0 10px; background:var(--input)}
+.stack i{display:block; height:100%; transition:flex-basis .5s var(--ease)}
+.legend{display:flex; flex-wrap:wrap; gap:14px; font-size:12.5px; color:var(--muted)}
+.legend span{display:inline-flex; align-items:center; gap:6px}
+.legend i{width:11px; height:11px; border-radius:3px; display:inline-block}
+.empate-row{display:flex; justify-content:space-between; gap:12px; padding:12px 0; border-bottom:1px solid var(--border); font-size:14px; flex-wrap:wrap}
+.empate-row:last-child{border-bottom:0}
+
+/* gráficos */
+.chart{overflow-x:auto; margin-top:8px}
+.chart svg{display:block}
+.chart text{font-family:var(--font)}
+.chart .lbl{fill:var(--c-label); font-size:12px; font-weight:600}
+.chart .val{fill:var(--c-label); font-size:11.5px; font-weight:700}
+.chart .grid-l{stroke:var(--c-grid)}
+.chart .m-cost{fill:var(--c-cost)} .chart .m-tax{fill:var(--c-tax)} .chart .m-muted{fill:var(--c-muted)} .chart .m-total{fill:var(--c-total)}
+.chart .conn{stroke:var(--faint); stroke-dasharray:3 3}
+.chart [data-tip]{cursor:default}
+.chart [data-tip]:hover{opacity:.85}
+
+/* relatório */
+.report{background:var(--card-strong)}
+.rep-head{display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap; padding-bottom:16px; border-bottom:2px solid var(--gold); margin-bottom:18px}
+.rep-head h2{font-size:22px; font-weight:800}
+.rep-head .meta{color:var(--muted); font-size:13px; text-align:right}
+.rep-block{margin-top:22px; break-inside:avoid}
+.rep-block h4{font-size:14px; text-transform:uppercase; letter-spacing:.06em; color:var(--gold-ink); margin-bottom:10px}
+.rep-list{margin:0; padding-left:18px}
+.rep-list li{margin:6px 0}
+.rep-foot{margin-top:24px; padding-top:14px; border-top:1px solid var(--border); color:var(--muted); font-size:12px}
+
+footer{position:relative; z-index:1; text-align:center; color:var(--muted); font-size:13px; padding:34px 16px 40px}
+#toast{position:fixed; left:50%; bottom:22px; transform:translate(-50%, 20px); z-index:120; padding:12px 18px; border-radius:12px;
+  background:var(--card-strong); border:1px solid var(--border-strong); box-shadow:var(--shadow); font-size:14px; font-weight:600;
+  opacity:0; pointer-events:none; transition:all .3s var(--ease); max-width:calc(100% - 32px); backdrop-filter:blur(16px)}
+#toast.show{opacity:1; transform:translate(-50%,0)}
+
+/* ---------- Responsivo ---------- */
+@media (max-width: 980px){
+  .kpis{grid-template-columns:repeat(2, minmax(0,1fr))}
+  .g2, .g3{grid-template-columns:minmax(0,1fr)}
+  .span2{grid-column:auto}
+}
+@media (max-width: 560px){
+  body{font-size:14.5px}
+  .kpis{gap:10px}
+  .kpi{padding:14px}
+  .card{padding:16px}
+  .sup-grid{grid-template-columns:minmax(0,1fr)}
+  .sup .fields, .fields{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .sup-res{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .tab{padding:10px 12px; font-size:13px}
+  .top-actions .btn span{display:none}
+  .top-actions .btn{padding:10px 12px}
+  .rep-head .meta{text-align:left}
+}
+@media (max-width: 380px){ .fields, .sup .fields{grid-template-columns:minmax(0,1fr)} }
+@media (prefers-reduced-motion: reduce){ *{animation:none !important; transition:none !important} }
+
+/* ---------- Impressão: só o relatório, fundo branco ---------- */
+@media print{
+  :root, [data-theme="dark"], [data-theme="light"]{
+    --bg:#fff; --card:#fff; --card-strong:#fff; --text:#111; --muted:#555; --faint:#888; --border:#ddd; --border-strong:#ccc;
+    --gold-ink:#86661B; --gold-soft:#FBF5E6; --primary-ink:#2E5A3E; --primary-soft:#EEF4F0; --input:#F6F7F5;
+    --c-cost:#2E7D4F; --c-tax:#B08A2E; --c-muted:#C3CCC6; --c-total:#2A3830; --c-grid:#e5e5e5; --c-label:#333;
+  }
+  body{background:#fff !important; color:#111; font-size:12px}
+  .bg-glow, .topbar, .tabs, footer, #toast, #tooltip, .no-print, .panel:not(#tab-relatorio){display:none !important}
+  #tab-relatorio{display:block !important; animation:none}
+  .card, .kpi{box-shadow:none !important; backdrop-filter:none !important; border-color:#ddd}
+  .kpi.hero{background:#EEF4F0 !important; color:#111 !important}
+  .kpi.hero .lbl, .kpi.hero .sub{color:#555 !important}
+  .kpis{grid-template-columns:repeat(4,1fr)}
+  .chart{overflow:visible}
+  .wrap{max-width:none; padding:0}
+  @page{margin:14mm}
+}
+</style>
+</head>
+<body>
+<div class="bg-glow" aria-hidden="true"></div>
+
+<div class="wrap">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2.5" width="16" height="19" rx="3"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/></svg>
+      </div>
+      <div>
+        <h1>Calculadora da Reforma Tributária</h1>
+        <p>Compras e Precificação · <b>IBS e CBS</b></p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn" id="btnNova" type="button" title="Nova simulação">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>Nova simulação</span></button>
+      <button class="btn" id="btnExport" type="button" title="Exportar dados em JSON">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg><span>Exportar JSON</span></button>
+      <button class="icon-btn" id="btnTheme" type="button" aria-label="Alternar tema claro e escuro" title="Alternar tema"></button>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="Etapas da simulação">
+    <div class="tablist" role="tablist">
+      <button class="tab" role="tab" data-tab="parametros"><span class="n">1</span>Parâmetros</button>
+      <button class="tab" role="tab" data-tab="compras"><span class="n">2</span>Compras</button>
+      <button class="tab" role="tab" data-tab="precificacao"><span class="n">3</span>Precificação</button>
+      <button class="tab" role="tab" data-tab="relatorio"><span class="n">4</span>Relatório</button>
+    </div>
+  </nav>
+
+  <main>
+    <section class="panel" id="tab-parametros" role="tabpanel"></section>
+    <section class="panel" id="tab-compras" role="tabpanel"></section>
+    <section class="panel" id="tab-precificacao" role="tabpanel"></section>
+    <section class="panel" id="tab-relatorio" role="tabpanel"></section>
+  </main>
+</div>
+
+<footer>Ferramenta de simulação para apoio à decisão. Não substitui a análise do contador.</footer>
+<div id="tooltip" role="tooltip"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+/* =====================================================================
+   CALCULADORA DA REFORMA TRIBUTÁRIA: COMPRAS E PRECIFICAÇÃO
+   ---------------------------------------------------------------------
+   Arquivo único, sem bibliotecas. Todas as fórmulas estão comentadas
+   para que o contador possa conferir e ajustar.
+
+   Convenção: no "estado" (objeto S) os percentuais ficam como número
+   de 0 a 100 (ex.: 26,5% = 26.5). Nas fórmulas eles viram fração
+   (26.5 / 100 = 0,265).
+   ===================================================================== */
+
+/* ---------------------------------------------------------------------
+   1. ALÍQUOTAS DE REFERÊNCIA POR ANO (todas editáveis na Aba 1)
+   ---------------------------------------------------------------------
+   Fontes e premissas:
+   - 2026: valores oficiais do ano de teste (CBS 0,9% e IBS estadual 0,1%),
+     os mesmos da base da calculadora oficial da Receita Federal
+     (repositório ReceitaFederal/calculadora-rtc-regime-regular).
+   - 2027 e 2028: CBS cheia menos 0,1 ponto (estimativa 8,7%) e IBS de
+     0,05% estadual + 0,05% municipal (LC 214/2025). PIS e COFINS extintos.
+   - 2029 a 2032: IBS em 10%, 20%, 30% e 40% da alíquota de referência
+     estimada (17,7%), e ICMS/ISS reduzidos para 90%, 80%, 70% e 60%.
+   - 2033: sistema novo completo. Referência estimada: CBS 8,8% e IBS 17,7%
+     (15,0% estadual + 2,7% municipal), total 26,5%.
+   - fPC  = quanto do PIS/COFINS atual ainda é cobrado (% do normal)
+   - fICMS = quanto do ICMS/ISS atual ainda é cobrado (% do normal)
+   ESTIMATIVAS: as alíquotas definitivas serão fixadas pelo Senado e pelo
+   Comitê Gestor. Confira antes de usar com o cliente.
+   --------------------------------------------------------------------- */
+const ANOS = {
+  2026: { cbs: 0.9, ibsUF: 0.1,  ibsMun: 0,    is: 0, fPC: 100, fICMS: 100, fase: 'Ano de teste', desc: 'Ano de teste: CBS de 0,9% e IBS de 0,1% aparecem na nota e são compensados com PIS/COFINS. Na prática o custo não muda.' },
+  2027: { cbs: 8.7, ibsUF: 0.05, ibsMun: 0.05, is: 0, fPC: 0,   fICMS: 100, fase: 'CBS cheia', desc: 'PIS e COFINS acabam e a CBS entra cheia. O IBS fica simbólico (0,1%) e ICMS/ISS seguem integrais.' },
+  2028: { cbs: 8.7, ibsUF: 0.05, ibsMun: 0.05, is: 0, fPC: 0,   fICMS: 100, fase: 'CBS cheia', desc: 'Mesmas regras de 2027: CBS cheia, IBS simbólico e ICMS/ISS integrais.' },
+  2029: { cbs: 8.8, ibsUF: 1.5,  ibsMun: 0.27, is: 0, fPC: 0,   fICMS: 90,  fase: 'Transição 10%', desc: 'Começa a troca: ICMS e ISS caem para 90% e o IBS sobe para 10% da alíquota cheia.' },
+  2030: { cbs: 8.8, ibsUF: 3.0,  ibsMun: 0.54, is: 0, fPC: 0,   fICMS: 80,  fase: 'Transição 20%', desc: 'ICMS e ISS em 80%; IBS em 20% da alíquota cheia.' },
+  2031: { cbs: 8.8, ibsUF: 4.5,  ibsMun: 0.81, is: 0, fPC: 0,   fICMS: 70,  fase: 'Transição 30%', desc: 'ICMS e ISS em 70%; IBS em 30% da alíquota cheia.' },
+  2032: { cbs: 8.8, ibsUF: 6.0,  ibsMun: 1.08, is: 0, fPC: 0,   fICMS: 60,  fase: 'Transição 40%', desc: 'ICMS e ISS em 60%; IBS em 40% da alíquota cheia.' },
+  2033: { cbs: 8.8, ibsUF: 15.0, ibsMun: 2.7,  is: 0, fPC: 0,   fICMS: 0,   fase: 'Sistema novo', desc: 'Fim de ICMS e ISS. Só IBS e CBS (e Imposto Seletivo em produtos específicos).' }
+};
+
+const REGIMES_FORN = {
+  regular: 'Regime Regular (Presumido/Real)',
+  simples: 'Simples Nacional',
+  hibrido: 'Simples Híbrido (IBS/CBS por fora)',
+  mei: 'MEI',
+  pf: 'Pessoa Física / Produtor Rural'
+};
+
+const REDUCOES = [
+  { v: 0,   t: 'Sem redução (0%)', d: 'Alíquota cheia. Regra geral para a maioria dos produtos e serviços.' },
+  { v: 30,  t: 'Redução de 30%', d: 'Profissões regulamentadas: contadores, advogados, engenheiros, arquitetos e afins.' },
+  { v: 40,  t: 'Redução de 40%', d: 'Regimes específicos como bares, restaurantes, hotelaria, parques e agências de turismo.' },
+  { v: 60,  t: 'Redução de 60%', d: 'Saúde, educação, medicamentos, alimentos do Anexo VII, insumos agropecuários, higiene pessoal e cultura.' },
+  { v: 100, t: 'Alíquota zero (100%)', d: 'Cesta Básica Nacional (Anexo I), alguns medicamentos e dispositivos médicos, transporte público coletivo.' }
+];
+
+/* ---------------------------------------------------------------------
+   2. ESTADO PADRÃO DA SIMULAÇÃO
+   --------------------------------------------------------------------- */
+function fornecedorPadrao(nome, regime, preco, frete, prazo, pctSimples) {
+  return { nome, regime, preco, frete, prazo, pctSimples: pctSimples || 0, presumido: 0 };
+}
+function estadoPadrao() {
+  const a = ANOS[2033];
+  return {
+    ui: { tab: 'parametros', theme: 'dark' },
+    params: {
+      ano: 2033, cbs: a.cbs, ibsUF: a.ibsUF, ibsMun: a.ibsMun, is: a.is, fPC: a.fPC, fICMS: a.fICMS,
+      teste2026: true, regime: 'regular', subRegime: 'real', reducao: 0
+    },
+    compras: {
+      qtd: 100, juros: 1.5, simIdx: -1, simPreco: 0,
+      fornecedores: [
+        fornecedorPadrao('Distribuidora Alfa', 'regular', 112, 150, 30),
+        fornecedorPadrao('Comercial Beta', 'simples', 100, 100, 28, 4),
+        fornecedorPadrao('Gama MEI', 'mei', 95, 0, 0)
+      ]
+    },
+    preco: {
+      custoHoje: 100, custoNovo: 100, credito: 0, df: 10, dv: 5, margem: 15, precoAtual: 200,
+      pc: 9.25, icms: 18, iss: 0, das: 10, pDasPC: 15.74, pDasICMS: 34
+    },
+    jornada: { ativo: true, folha: 30000, hAtual: 44, hNova: 40, func: 8, pMO: 100, qtdVendida: 1000, opcao: 'a', adicHE: 50 },
+    relatorio: { cliente: '', escritorio: '' }
+  };
+}
+
+/* ---------------------------------------------------------------------
+   3. UTILITÁRIOS: formatação brasileira, caminhos no estado, storage
+   --------------------------------------------------------------------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const NF = (min, max) => new Intl.NumberFormat('pt-BR', { minimumFractionDigits: min, maximumFractionDigits: max });
+const NF2 = NF(2, 2), NFP = NF(0, 2), NF1 = NF(1, 1), NF0 = NF(0, 0);
+const fin = n => (typeof n === 'number' && isFinite(n));
+const brl = n => !fin(n) ? 'n/d' : (n < 0 ? '-' : '') + 'R$ ' + NF2.format(Math.abs(n));
+const sbrl = n => !fin(n) ? 'n/d' : (n > 0.004 ? '+' : n < -0.004 ? '-' : '') + 'R$ ' + NF2.format(Math.abs(n));
+const pct = n => !fin(n) ? 'n/d' : NFP.format(n) + '%';            // n já em % (26.5 -> "26,5%")
+const pctF = f => pct(f * 100);                                      // f em fração (0.265 -> "26,5%")
+const spctF = f => !fin(f) ? 'n/d' : (f > 0.00005 ? '+' : f < -0.00005 ? '-' : '') + NF1.format(Math.abs(f * 100)) + '%';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clone = o => JSON.parse(JSON.stringify(o));
+
+function parseBR(str) {
+  // "1.234,56" -> 1234.56
+  const s = String(str ?? '').replace(/\./g, '').replace(',', '.').replace(/[^\d.]/g, '');
+  const n = parseFloat(s);
+  return isFinite(n) ? n : 0;
+}
+function fmtInput(v, kind) {
+  if (kind === 'money') return NF2.format(v || 0);
+  if (kind === 'int') return NF0.format(v || 0);
+  if (kind === 'pct' || kind === 'num') return NFP.format(v || 0);
+  return v ?? '';
+}
+function getPath(obj, path) { return path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), obj); }
+function setPath(obj, path, val) {
+  const ks = path.split('.'); const last = ks.pop();
+  const t = ks.reduce((o, k) => o[k], obj); t[last] = val;
+}
+function deepMerge(base, src) {
+  for (const k in src) {
+    if (!(k in base)) continue;
+    const b = base[k], v = src[k];
+    if (b && typeof b === 'object' && !Array.isArray(b) && v && typeof v === 'object' && !Array.isArray(v)) deepMerge(b, v);
+    else if (typeof v === typeof b || (Array.isArray(b) && Array.isArray(v))) base[k] = v;
+  }
+  return base;
+}
+
+const STORAGE_KEY = 'calc-reforma-rtc:v1';
+function carregar() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const st = deepMerge(estadoPadrao(), JSON.parse(raw));
+    // garante que cada fornecedor tenha todos os campos e que existam de 2 a 6
+    st.compras.fornecedores = st.compras.fornecedores.slice(0, 6).map(f => Object.assign(fornecedorPadrao('', 'regular', 0, 0, 0), f));
+    while (st.compras.fornecedores.length < 2) st.compras.fornecedores.push(fornecedorPadrao('Novo fornecedor', 'regular', 0, 0, 0));
+    return st;
+  } catch (e) { return null; }
+}
+let saveTimer;
+function salvar() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(S)); } catch (e) { /* navegador sem storage: segue sem salvar */ } }, 250);
+}
+
+let S = carregar() || estadoPadrao();
+
+/* ---------------------------------------------------------------------
+   4. MOTOR DE CÁLCULO
+   --------------------------------------------------------------------- */
+
+/* 4.1 Alíquotas efetivas do produto
+   Alíquota efetiva = alíquota de referência x (1 - redução do produto).
+   Ex.: CBS 8,8% com redução de 60% -> 8,8% x 0,4 = 3,52%.
+   O Imposto Seletivo (IS) não tem redução. */
+function aliquotas() {
+  const p = S.params, red = p.reducao / 100;
+  const cbs = p.cbs / 100 * (1 - red);
+  const ibsUF = p.ibsUF / 100 * (1 - red);
+  const ibsMun = p.ibsMun / 100 * (1 - red);
+  return {
+    cbs, ibsUF, ibsMun, ibs: ibsUF + ibsMun, total: cbs + ibsUF + ibsMun, is: p.is / 100,
+    fPC: p.fPC / 100, fICMS: p.fICMS / 100,
+    teste: Number(p.ano) === 2026 && p.teste2026   // 2026: IBS/CBS destacados e compensados com PIS/COFINS
+  };
+}
+
+/* 4.2 Comparador de fornecedores (Aba 2)
+   Para cada fornecedor:
+   - Valor pago (pedido) = preço unitário x quantidade + frete do pedido.
+     O preço informado é o valor cobrado na nota, já com IBS/CBS (se houver).
+   - Crédito aproveitável = valor pago x fração que vira crédito:
+       Regime Regular ou Simples Híbrido: o IBS/CBS vem "por fora", então
+         valor = base x (1 + t)  =>  crédito = valor x t / (1 + t),
+         onde t = alíquota efetiva IBS + CBS do produto.
+       Simples tradicional: crédito = valor x % de IBS/CBS do DAS informado.
+       MEI e Pessoa Física: crédito = valor x crédito presumido informado (padrão 0).
+     Se a empresa compradora for do Simples tradicional, ela não toma crédito:
+     crédito = 0 para todos e o comparativo vira só preço e prazo.
+     (O frete é tratado como parte da mesma nota, com a mesma regra de crédito.)
+   - Custo líquido real = valor pago - crédito.
+   - Custo ajustado pelo prazo (valor presente) = custo líquido / (1 + i)^(dias / 30),
+     com i = juros mensal. Quanto maior o prazo, menor o custo em dinheiro de hoje.
+     (Com o split payment o crédito acompanha o pagamento, por isso o custo
+     líquido inteiro é trazido a valor presente.)
+   - Melhor compra = menor custo ajustado pelo prazo. */
+function calcCompras() {
+  const a = aliquotas();
+  const q = Math.max(1, S.compras.qtd || 1);
+  const i = Math.max(0, S.compras.juros) / 100;
+  const comprador = S.params.regime;
+  const tomaCredito = comprador !== 'simples';
+
+  const rows = S.compras.fornecedores.map((f, idx) => {
+    let fr = 0;
+    if (tomaCredito) {
+      if (f.regime === 'regular' || f.regime === 'hibrido') fr = a.total / (1 + a.total);
+      else if (f.regime === 'simples') fr = Math.min(100, f.pctSimples) / 100;
+      else fr = Math.min(100, f.presumido) / 100;
+    }
+    const bruto = f.preco * q + f.frete;
+    const credito = bruto * fr;
+    const liquido = bruto - credito;
+    const fatorPrazo = Math.pow(1 + i, (f.prazo || 0) / 30);
+    const vp = liquido / fatorPrazo;
+    return { idx, nome: f.nome || ('Fornecedor ' + String.fromCharCode(65 + idx)), regime: f.regime, preco: f.preco, frete: f.frete, prazo: f.prazo,
+      fr, bruto, credito, liquido, fatorPrazo, vp,
+      uBruto: bruto / q, uCredito: credito / q, uLiq: liquido / q, uVP: vp / q };
+  });
+
+  const minBy = key => rows.reduce((b, r) => (r[key] < b[key] - 1e-9 ? r : b), rows[0]);
+  const win = minBy('vp');                 // melhor compra (custo ajustado pelo prazo)
+  const maisBaratoPreco = minBy('bruto');  // menor valor pago na nota
+  const maisBaratoLiq = minBy('liquido');  // menor custo líquido (sem efeito prazo)
+  const ordenados = [...rows].sort((x, y) => x.vp - y.vp);
+
+  // Economia do vencedor em relação a cada outro: (custo ajustado do outro - do vencedor)
+  rows.forEach(r => {
+    r.eco = r.vp - win.vp;
+    r.ecoPct = r.vp > 0 ? r.eco / r.vp : 0;
+    /* Preço de empate: preço unitário p que faz o custo ajustado do fornecedor igualar o do vencedor.
+       vp(p) = (p x q + frete) x (1 - fr) / fatorPrazo  =  vp do vencedor
+       => p = (vpVencedor x fatorPrazo / (1 - fr) - frete) / q */
+    r.empate = r.fr < 1 ? (win.vp * r.fatorPrazo / (1 - r.fr) - r.frete) / q : NaN;
+    r.reducaoEmpate = r.preco - r.empate;
+  });
+
+  return { rows, win, maisBaratoPreco, maisBaratoLiq, ordenados, q, tomaCredito, a,
+    segundo: ordenados[1], pior: ordenados[ordenados.length - 1] };
+}
+
+/* 4.3 Precificação (Aba 3)
+   Despesas fixas, variáveis e margem são % do PREÇO SEM TRIBUTOS (o que fica
+   para a empresa). Assim o lucro em R$ é o mesmo nos dois cenários e a
+   comparação mostra só o efeito dos tributos.
+     Preço sem tributos = custo / (1 - (desp. fixas + desp. variáveis + margem))
+
+   HOJE (tributos "por dentro"):
+     Regime Regular: T = PIS/COFINS + ICMS + ISS
+     Simples (tradicional ou híbrido): T = alíquota efetiva do DAS
+     Preço hoje = preço sem tributos / (1 - T)
+   (Simplificação: não considera a exclusão do ICMS da base do PIS/COFINS.) */
+function precoHoje() {
+  const p = S.preco, reg = S.params.regime;
+  const soma = (p.df + p.dv + p.margem) / 100;
+  const den = 1 - soma;
+  const T = reg === 'regular' ? (p.pc + p.icms + p.iss) / 100 : p.das / 100;
+  const Pliq = p.custoHoje / den;
+  const final = Pliq / (1 - T);
+  const trib = final * T;
+  // Margem real se o preço atual for mantido: lucro / preço sem tributos
+  const PliqAtual = p.precoAtual * (1 - T);
+  const lucroAtual = PliqAtual * (1 - (p.df + p.dv) / 100) - p.custoHoje;
+  return { T, Pliq, final, trib, lucro: Pliq * p.margem / 100, margem: p.margem / 100,
+    margemAtual: PliqAtual > 0 ? lucroAtual / PliqAtual : NaN, ok: den > 0.0001 && T < 0.9999 };
+}
+
+/* NOVO (ano escolhido, IBS/CBS "por fora"):
+   1) Tin = tributos antigos que ainda restam, cobrados por dentro:
+        Regime Regular: PIS/COFINS x fPC + (ICMS + ISS) x fICMS
+        Simples Híbrido: DAS x [1 - parcela PIS/COFINS x (1 - fPC) - parcela ICMS/ISS x (1 - fICMS)]
+          (o DAS perde a parte dos tributos que estão sendo extintos; IBS/CBS vão por fora)
+        Simples tradicional: DAS cheio (o IBS/CBS fica dentro do DAS, nada por fora)
+   2) Preço antes do IBS/CBS = preço sem tributos / (1 - Tin)
+   3) Imposto Seletivo (IS) = preço antes do IBS/CBS x alíquota IS
+   4) Base do IBS/CBS = preço sem tributos + IS
+        (por lei, ICMS, ISS, PIS e COFINS que restam não entram na base)
+   5) CBS = base x alíquota CBS efetiva; IBS = base x alíquota IBS efetiva
+   6) Preço final ao consumidor = preço antes do IBS/CBS + IS + CBS + IBS
+      Em 2026 (teste): CBS/IBS aparecem na nota mas são compensados com
+      PIS/COFINS, então não somam ao preço.
+   7) Tributo líquido a pagar = tributos antigos + IS + (CBS + IBS - crédito das compras) */
+function precoNovo(custo) {
+  const p = S.preco, reg = S.params.regime, a = aliquotas();
+  const den = 1 - (p.df + p.dv + p.margem) / 100;
+  let Tin;
+  if (reg === 'regular') Tin = (p.pc / 100) * a.fPC + ((p.icms + p.iss) / 100) * a.fICMS;
+  else if (reg === 'simples') Tin = p.das / 100;
+  else Tin = (p.das / 100) * (1 - (p.pDasPC / 100) * (1 - a.fPC) - (p.pDasICMS / 100) * (1 - a.fICMS));
+  Tin = Math.max(0, Tin);
+
+  const Pliq = custo / den;
+  const Pg = Pliq / (1 - Tin);
+  const IS = Pg * a.is;
+  const base = Pliq + IS;
+  const temIbsCbs = reg !== 'simples';
+  const cbsV = temIbsCbs ? base * a.cbs : 0;
+  const ibsV = temIbsCbs ? base * a.ibs : 0;
+  const porFora = temIbsCbs && !a.teste;
+  const final = Pg + IS + (porFora ? cbsV + ibsV : 0);
+  const credito = porFora ? Math.max(0, p.credito) : 0;
+  const tribAntigos = Pg * Tin;
+  const ibsCbsLiquido = porFora ? cbsV + ibsV - credito : 0;
+  const tribLiq = tribAntigos + IS + ibsCbsLiquido;
+  // Simples tradicional: estimativa de IBS/CBS que já está dentro do DAS (só informativo)
+  const embutidoDAS = reg === 'simples' ? Pg * (p.das / 100) * ((p.pDasPC / 100) * (1 - a.fPC) + (p.pDasICMS / 100) * (1 - a.fICMS)) : 0;
+
+  /* Margem real se o preço ATUAL ao consumidor for mantido:
+     preço final = preço sem tributos x K, onde
+     K = (1 + IS) / (1 - Tin) + t x (1 + IS / (1 - Tin))   (t = IBS + CBS, ou 0 se não somam ao preço)
+     => preço sem tributos = preço atual / K ; margem = (preço sem tributos x (1 - despesas) - custo) / preço sem tributos */
+  const t = porFora ? a.total : 0;
+  const K = (1 + a.is) / (1 - Tin) + t * (1 + a.is / (1 - Tin));
+  const PliqAtual = p.precoAtual / K;
+  const lucroAtual = PliqAtual * (1 - (p.df + p.dv) / 100) - custo;
+
+  return { custo, Tin, Pliq, Pg, IS, base, cbsV, ibsV, porFora, temIbsCbs, final, credito, tribAntigos, ibsCbsLiquido, tribLiq,
+    embutidoDAS, despesas: Pliq * (p.df + p.dv) / 100, lucro: Pliq * p.margem / 100, margem: p.margem / 100,
+    margemAtual: PliqAtual > 0 ? lucroAtual / PliqAtual : NaN, ok: den > 0.0001 && Tin < 0.9999 };
+}
+
+/* 4.4 Custo da redução da jornada
+   - Aumento do custo da hora = jornada atual / jornada nova - 1
+       (mesmo salário para menos horas; 44h -> 40h = +10%)
+   - Fator k de custo adicional sobre a folha, conforme a forma de absorver:
+     (a) Contratar: pessoas = funcionários x (h atual - h nova) / h nova, arredondado para cima;
+         k = pessoas contratadas / funcionários
+     (b) Hora extra: k = (h atual - h nova) / h nova x (1 + adicional de hora extra)
+     (c) Aceitar a perda de produção: a folha não muda, mas produz-se menos;
+         k = h atual / h nova - 1 (o mesmo custo dividido por menos unidades)
+         unidades perdidas = quantidade x (1 - h nova / h atual)
+   - Custo adicional mensal = folha x k  (em (c) não há desembolso extra; mostramos o custo equivalente)
+   - Impacto por unidade = folha x % da mão de obra no produto x k / quantidade vendida no mês */
+function calcJornada() {
+  const j = S.jornada;
+  const ha = Math.max(1, j.hAtual), hn = Math.min(ha, Math.max(1, j.hNova));
+  const N = Math.max(1, Math.round(j.func));
+  const Q = Math.max(1, j.qtdVendida);
+  const aumentoHora = ha / hn - 1;
+  let k = 0, contratacoesExatas = 0, contratacoes = 0, horasExtras = 0, perdaUnid = 0;
+  if (j.opcao === 'a') {
+    contratacoesExatas = N * (ha - hn) / hn;
+    contratacoes = Math.ceil(contratacoesExatas - 1e-9);
+    k = contratacoes / N;
+  } else if (j.opcao === 'b') {
+    horasExtras = N * (ha - hn) * 5;       // horas extras por mês (semanas de 5 dias úteis: 220h/44h = 5)
+    k = (ha - hn) / hn * (1 + j.adicHE / 100);
+  } else {
+    k = aumentoHora;
+    perdaUnid = Q * (1 - hn / ha);
+  }
+  const custoMensal = j.opcao === 'c' ? 0 : j.folha * k;
+  const custoEquivalente = j.folha * k;
+  const porUnidade = j.ativo ? j.folha * (j.pMO / 100) * k / Q : 0;
+  return { ha, hn, N, Q, aumentoHora, k, contratacoesExatas, contratacoes, horasExtras, perdaUnid, custoMensal, custoEquivalente, porUnidade,
+    porUnidadeBruto: j.folha * (j.pMO / 100) * k / Q };
+}
+
+/* 4.5 Junta tudo: preço final com os dois efeitos e o peso de cada um
+   Partindo do preço atual praticado:
+   - Ajuste de margem = preço hoje calculado (com a margem desejada) - preço atual
+   - Efeito Reforma   = preço novo (sem jornada) - preço hoje calculado
+   - Efeito Jornada   = preço novo (com jornada) - preço novo (sem jornada)
+   - Reajuste total   = preço novo (com jornada) - preço atual  (soma dos três) */
+function calcTudo() {
+  const compras = calcCompras();
+  const hoje = precoHoje();
+  const novo = precoNovo(S.preco.custoNovo);
+  const jor = calcJornada();
+  const novoJ = precoNovo(S.preco.custoNovo + jor.porUnidade);
+  const atual = S.preco.precoAtual;
+  const gap = hoje.final - atual;
+  const reforma = novo.final - hoje.final;
+  const jornada = novoJ.final - novo.final;
+  const total = novoJ.final - atual;
+  return { compras, hoje, novo, jor, novoJ, efeitos: { atual, gap, reforma, jornada, total,
+    reajJornada: novo.final > 0 ? jornada / novo.final : 0 } };
+}
+
+/* ---------------------------------------------------------------------
+   5. COMPONENTES DE INTERFACE
+   --------------------------------------------------------------------- */
+const ICON = {
+  warn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/></svg>',
+  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>',
+  bulb: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg>',
+  sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
+  print: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>',
+  pull: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>'
+};
+const tip = t => `<span class="tip" tabindex="0" role="button" aria-label="Ajuda" data-tip="${esc(t)}">i</span>`;
+
+/* Campo numérico com formatação brasileira durante a digitação */
+function campo(o) {
+  const id = 'f_' + o.bind.replace(/\./g, '_');
+  const pre = o.kind === 'money' ? 'R$' : (o.pre || '');
+  const suf = o.kind === 'pct' ? '%' : (o.suf || '');
+  return `<div class="field">
+    <label for="${id}">${o.label}${o.tip ? tip(o.tip) : ''}</label>
+    <div class="input-wrap">${pre ? `<span class="adorn">${pre}</span>` : ''}<input id="${id}" type="text" inputmode="${o.kind === 'int' ? 'numeric' : 'decimal'}"
+      data-bind="${o.bind}" data-kind="${o.kind}" ${o.max != null ? `data-max="${o.max}"` : ''} ${o.min != null ? `data-min="${o.min}"` : ''} autocomplete="off">${suf ? `<span class="adorn suf">${suf}</span>` : ''}</div>
+    <div class="err" data-err-for="${o.bind}"></div></div>`;
+}
+function selecao(o) {
+  const id = 'f_' + o.bind.replace(/\./g, '_');
+  return `<div class="field">
+    <label for="${id}">${o.label}${o.tip ? tip(o.tip) : ''}</label>
+    <div class="input-wrap"><select id="${id}" data-bind="${o.bind}" data-kind="select">${o.options.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></div></div>`;
+}
+const kpi = (id, label, t, cls = '') => `<div class="kpi ${cls}"><div class="lbl">${label}${t ? tip(t) : ''}</div><div class="val" id="${id}">&nbsp;</div><div class="sub" id="${id}_sub"></div></div>`;
+
+/* ---------------------------------------------------------------------
+   6. MONTAGEM DAS ABAS
+   --------------------------------------------------------------------- */
+function renderParametros() {
+  $('#tab-parametros').innerHTML = `
+  <div class="kpis">
+    ${kpi('k1_total', 'IBS + CBS do produto', 'Soma do imposto novo que vai destacado na nota, já com a redução do produto aplicada. É o quanto o cliente paga a mais sobre o preço sem tributos.', 'hero')}
+    ${kpi('k1_cbs', 'CBS (federal)', 'Contribuição sobre Bens e Serviços. Substitui PIS, COFINS e IPI. Fica com a União.')}
+    ${kpi('k1_ibs', 'IBS (estado + município)', 'Imposto sobre Bens e Serviços. Substitui ICMS e ISS. Dividido entre estado e município.')}
+    ${kpi('k1_fase', 'Fase da transição', 'Em que ponto da troca do sistema antigo para o novo está o ano escolhido.', 'goldk')}
+  </div>
+  <div class="notice gold">${ICON.warn}<div><b>Confira as alíquotas vigentes antes de usar com o cliente.</b> As alíquotas de 2026 são as oficiais do ano de teste. De 2027 em diante os valores são estimativas de referência e podem mudar por resolução do Senado e do Comitê Gestor do IBS.</div></div>
+
+  <div class="grid g2">
+    <div class="card">
+      <h3>Ano da simulação ${tip('Escolha o ano em que a compra ou a venda vai acontecer. As alíquotas abaixo mudam automaticamente para as de referência daquele ano.')}</h3>
+      <p class="desc">De 2026 a 2032 os dois sistemas convivem. Em 2033 só existe o sistema novo.</p>
+      <div class="seg" id="segAno">${Object.keys(ANOS).map(y => `<button type="button" data-set="params.ano" data-val="${y}" data-num="1">${y}<small>${y === '2026' ? 'teste' : y === '2033' ? 'final' : (y >= 2029 ? 'transição' : 'CBS')}</small></button>`).join('')}</div>
+      <p class="hint" id="anoDesc"></p>
+      <label class="check" data-show-ano="2026"><input type="checkbox" data-bind="params.teste2026" data-kind="bool">
+        <span>Em 2026, tratar CBS e IBS como compensados com PIS/COFINS (não somam ao preço). ${tip('Em 2026 o imposto novo aparece na nota só para teste e é abatido do PIS/COFINS. Por isso o preço não muda. Desmarque apenas para simular o efeito cheio das alíquotas de teste.')}</span></label>
+    </div>
+
+    <div class="card">
+      <h3>Alíquotas de referência ${tip('Valores antes de qualquer redução do produto. Todos podem ser editados para refletir a legislação vigente.')}</h3>
+      <p class="desc">Preenchidas conforme o ano escolhido. Edite se houver alíquota diferente.</p>
+      <div class="fields">
+        ${campo({ bind: 'params.cbs', label: 'CBS', kind: 'pct', max: 100, tip: 'Alíquota federal. Referência estimada de 8,8% no sistema completo.' })}
+        ${campo({ bind: 'params.ibsUF', label: 'IBS estadual', kind: 'pct', max: 100, tip: 'Parte do IBS que vai para o estado de destino.' })}
+        ${campo({ bind: 'params.ibsMun', label: 'IBS municipal', kind: 'pct', max: 100, tip: 'Parte do IBS que vai para o município de destino.' })}
+        ${campo({ bind: 'params.is', label: 'Imposto Seletivo', kind: 'pct', max: 100, tip: 'O "imposto do pecado": só vale para produtos prejudiciais à saúde ou ao meio ambiente (cigarro, bebida alcoólica, bebida açucarada, veículos, minérios). Para a maioria dos produtos é 0%.' })}
+        ${campo({ bind: 'params.fPC', label: 'PIS/COFINS ainda cobrado', kind: 'pct', max: 100, tip: 'Quanto do PIS/COFINS de hoje ainda existe no ano escolhido. 100% em 2026; zero a partir de 2027.' })}
+        ${campo({ bind: 'params.fICMS', label: 'ICMS/ISS ainda cobrado', kind: 'pct', max: 100, tip: 'Quanto do ICMS e do ISS de hoje ainda existe no ano escolhido. Cai 10 pontos por ano de 2029 a 2032 e zera em 2033.' })}
+      </div>
+      <div style="margin-top:16px"><button class="btn sm" type="button" id="btnRestaurar">Restaurar padrões</button></div>
+    </div>
+
+    <div class="card">
+      <h3>Regime da empresa compradora ${tip('O regime da empresa do seu cliente. Ele define se ela aproveita crédito nas compras e como o imposto entra no preço de venda.')}</h3>
+      <p class="desc">É a empresa que compra dos fornecedores e vende ao cliente final.</p>
+      <div class="choices">
+        <button type="button" class="choice" data-set="params.regime" data-val="simples"><i class="dot"></i><div><b>Simples Nacional</b><span>IBS/CBS pagos dentro do DAS. Não aproveita crédito nas compras.</span></div></button>
+        <button type="button" class="choice" data-set="params.regime" data-val="hibrido"><i class="dot"></i><div><b>Simples Híbrido</b><span>Fica no Simples, mas paga IBS/CBS por fora. Aproveita crédito e gera crédito integral ao cliente.</span></div></button>
+        <button type="button" class="choice" data-set="params.regime" data-val="regular"><i class="dot"></i><div><b>Regime Regular (Presumido ou Real)</b><span>IBS/CBS por fora, com crédito integral nas compras.</span></div></button>
+      </div>
+      <div data-show-regime="regular" style="margin-top:14px">
+        ${selecao({ bind: 'params.subRegime', label: 'Tributação do IR', options: [['real', 'Lucro Real'], ['presumido', 'Lucro Presumido']], tip: 'Usado só para sugerir o PIS/COFINS de hoje: 9,25% no Real e 3,65% no Presumido.' })}
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Redução de alíquota do produto ${tip('Alguns produtos e serviços pagam menos IBS/CBS por lei. A redução vale para o que você vende e para o crédito do que você compra (mesmo produto).')}</h3>
+      <p class="desc">Escolha a faixa do produto ou serviço analisado.</p>
+      <div class="choices">${REDUCOES.map(r => `<button type="button" class="choice" data-set="params.reducao" data-val="${r.v}" data-num="1"><i class="dot"></i><div><b>${r.t}</b><span>${r.d}</span></div></button>`).join('')}</div>
+    </div>
+  </div>`;
+}
+
+function renderCompras() {
+  $('#tab-compras').innerHTML = `
+  <div class="kpis">
+    ${kpi('k2_win', 'Melhor compra', 'O fornecedor com o menor custo de verdade: preço, menos o crédito que a nota gera, ajustado pelo prazo de pagamento.', 'hero')}
+    ${kpi('k2_eco2', 'Economia na melhor compra', 'Quanto você economiza no pedido comprando do vencedor em vez da segunda melhor opção.', 'goldk')}
+    ${kpi('k2_ecoPior', 'Economia vs. pior opção', 'Diferença entre o vencedor e o fornecedor mais caro de verdade, no pedido inteiro.')}
+    ${kpi('k2_cred', 'Crédito na melhor compra', 'Valor de IBS/CBS que a nota do vencedor deixa para abater dos seus impostos.')}
+  </div>
+  <div id="notasCompras"></div>
+  <div class="card">
+    <h3>Dados do pedido</h3>
+    <p class="desc">Mesmo produto, mesma quantidade, para comparar os fornecedores lado a lado.</p>
+    <div class="fields">
+      ${campo({ bind: 'compras.qtd', label: 'Quantidade comprada', kind: 'int', min: 1, suf: 'un.', tip: 'Quantas unidades você vai comprar neste pedido. Usada para somar o frete e mostrar a economia total.' })}
+      ${campo({ bind: 'compras.juros', label: 'Juros ao mês', kind: 'pct', max: 100, tip: 'Quanto vale o dinheiro da empresa por mês (custo do capital de giro ou rendimento da aplicação). Serve para comparar prazos de pagamento diferentes.' })}
+    </div>
+  </div>
+  <div id="alertas" style="margin-top:16px"></div>
+  <div class="section-title"><h2>Fornecedores</h2><span class="hint" style="margin:0">De 2 a 6 fornecedores para o mesmo produto</span></div>
+  <div class="sup-grid" id="supList"></div>
+
+  <div class="section-title"><h2>Comparativo</h2></div>
+  <div class="card"><div class="table-wrap"><table id="supTable"></table></div>
+    <p class="hint">Valores do pedido inteiro. "Ajustado pelo prazo" traz o custo para o dinheiro de hoje usando os juros ao mês informados.</p></div>
+
+  <div class="grid g2" style="margin-top:16px">
+    <div class="card">
+      <h3>Preço de empate ${tip('Quanto cada fornecedor precisaria cobrar por unidade para ficar exatamente igual à melhor compra, já considerando crédito e prazo.')}</h3>
+      <p class="desc">Use na negociação: é o preço máximo que vale a pena pagar a cada um.</p>
+      <div id="empateList"></div>
+    </div>
+    <div class="card">
+      <h3>Simulador de negociação ${tip('Teste um preço novo para um fornecedor e veja se ele passa a ser a melhor compra.')}</h3>
+      <p class="desc">Escolha um fornecedor e digite o preço que ele ofereceu.</p>
+      <div class="fields">
+        <div class="field"><label for="simSel">Fornecedor</label><div class="input-wrap"><select id="simSel"></select></div></div>
+        ${campo({ bind: 'compras.simPreco', label: 'Preço negociado por unidade', kind: 'money' })}
+      </div>
+      <div id="simRes" style="margin-top:14px"></div>
+    </div>
+  </div>`;
+  renderFornecedores();
+}
+
+function renderFornecedores() {
+  const list = S.compras.fornecedores;
+  $('#supList').innerHTML = list.map((f, i) => {
+    const b = `compras.fornecedores.${i}`;
+    return `<article class="card sup" id="sup_${i}">
+      <div class="sup-head">
+        <span class="sup-idx">${String.fromCharCode(65 + i)}</span>
+        <input class="sup-name" type="text" maxlength="40" data-bind="${b}.nome" data-kind="text" aria-label="Nome do fornecedor ${String.fromCharCode(65 + i)}">
+        <span class="badge win" id="sup_badge_${i}" hidden>★ Melhor compra</span>
+        ${list.length > 2 ? `<button type="button" class="icon-btn sm" data-remove="${i}" aria-label="Remover fornecedor" title="Remover">×</button>` : ''}
+      </div>
+      <div class="fields">
+        <div style="grid-column:1/-1">${selecao({ bind: b + '.regime', label: 'Regime do fornecedor', options: Object.entries(REGIMES_FORN), tip: 'O regime de quem vende para você define quanto crédito a nota gera. Regime Regular e Simples Híbrido: crédito integral. Simples: crédito parcial. MEI e Pessoa Física: em regra, sem crédito.' })}</div>
+        ${campo({ bind: b + '.preco', label: 'Preço unitário', kind: 'money', tip: 'Valor cobrado por unidade na nota, já com o IBS/CBS destacado, se houver.' })}
+        ${campo({ bind: b + '.frete', label: 'Frete do pedido', kind: 'money', tip: 'Frete total cobrado para entregar o pedido inteiro.' })}
+        ${campo({ bind: b + '.prazo', label: 'Prazo de pagamento', kind: 'int', suf: 'dias', tip: 'Em quantos dias você paga. Prazo maior vale dinheiro: o custo é trazido a valor de hoje.' })}
+        ${f.regime === 'simples' ? campo({ bind: b + '.pctSimples', label: 'IBS/CBS no DAS (crédito)', kind: 'pct', max: 100, tip: 'Percentual do valor da nota que corresponde ao IBS/CBS pago dentro do DAS do fornecedor. É só esse pedaço que vira crédito para você. Peça ao fornecedor ou veja na nota.' }) : ''}
+        ${f.regime === 'mei' || f.regime === 'pf' ? campo({ bind: b + '.presumido', label: 'Crédito presumido', kind: 'pct', max: 100, tip: 'Em regra MEI e pessoa física não geram crédito. Algumas compras (ex.: produtor rural não contribuinte, sucata, bens usados) dão direito a crédito presumido. Informe aqui se for o caso.' }) : ''}
+      </div>
+      <div class="sup-res">
+        <div><small>Crédito</small><strong id="sr_${i}_cred">&nbsp;</strong></div>
+        <div><small>Custo líquido/un.</small><strong id="sr_${i}_liq">&nbsp;</strong></div>
+        <div><small>Ajustado prazo/un.</small><strong id="sr_${i}_vp">&nbsp;</strong></div>
+      </div>
+    </article>`;
+  }).join('') + `<button type="button" class="add-card" id="btnAddSup" ${list.length >= 6 ? 'disabled' : ''}>
+      <span style="font-size:28px; line-height:1">+</span>${list.length >= 6 ? 'Máximo de 6 fornecedores' : 'Adicionar fornecedor'}</button>`;
+  preencher($('#supList'));
+}
+
+function renderPrecificacao() {
+  $('#tab-precificacao').innerHTML = `
+  <div class="kpis">
+    ${kpi('k3_preco', 'Preço novo sugerido', 'Preço final ao consumidor no ano escolhido, já com IBS/CBS e com o custo da nova jornada, mantendo a margem desejada.', 'hero')}
+    ${kpi('k3_var', 'Variação vs. preço atual', 'Quanto o preço sugerido sobe ou desce em relação ao preço que você pratica hoje.')}
+    ${kpi('k3_ref', 'Efeito da Reforma', 'Parte da variação que vem da troca dos tributos e dos créditos.', 'goldk')}
+    ${kpi('k3_jor', 'Efeito da jornada', 'Parte da variação que vem do custo extra da redução da jornada de trabalho.')}
+  </div>
+  <div id="notasPreco"></div>
+  <div class="grid g2">
+    <div class="card">
+      <h3>Custos, despesas e margem</h3>
+      <p class="desc">Despesas e margem são calculadas sobre o preço sem tributos.</p>
+      <div class="fields">
+        ${campo({ bind: 'preco.custoHoje', label: 'Custo de aquisição hoje', kind: 'money', tip: 'Quanto a mercadoria ou o serviço custa hoje por unidade, já descontados os créditos de ICMS, PIS e COFINS que você aproveita.' })}
+        ${campo({ bind: 'preco.custoNovo', label: 'Custo líquido no novo sistema', kind: 'money', tip: 'Custo por unidade depois de abater o crédito de IBS/CBS. Use o botão abaixo para puxar o da melhor compra da Aba 2.' })}
+        ${campo({ bind: 'preco.credito', label: 'Crédito das compras por unidade', kind: 'money', tip: 'IBS/CBS que veio na nota de compra e será abatido do imposto da venda. Puxado da melhor compra pelo botão.' })}
+        ${campo({ bind: 'preco.precoAtual', label: 'Preço de venda atual', kind: 'money', tip: 'Preço que você cobra hoje do cliente final, com todos os tributos.' })}
+        ${campo({ bind: 'preco.df', label: 'Despesas fixas', kind: 'pct', max: 100, tip: 'Aluguel, salários administrativos, contador, sistemas. Em % do preço sem tributos.' })}
+        ${campo({ bind: 'preco.dv', label: 'Despesas variáveis', kind: 'pct', max: 100, tip: 'Comissões, taxa de cartão, embalagem. Em % do preço sem tributos.' })}
+        ${campo({ bind: 'preco.margem', label: 'Margem de lucro desejada', kind: 'pct', max: 100, tip: 'Lucro que você quer em cada venda, em % do preço sem tributos.' })}
+      </div>
+      <div style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap; align-items:center">
+        <button class="btn gold sm" type="button" id="btnPuxar">${ICON.pull}Puxar custo da melhor compra</button>
+        <span class="hint" id="puxarInfo" style="margin:0"></span>
+      </div>
+      <div class="err" id="errPreco"></div>
+    </div>
+
+    <div class="card">
+      <h3>Tributos de hoje ${tip('Tributos do sistema atual, cobrados "por dentro" do preço. Servem de base para o preço de hoje e para o que ainda resta na transição.')}</h3>
+      <p class="desc">Conforme o regime escolhido na Aba 1.</p>
+      <div class="fields" data-show-regime="regular">
+        ${campo({ bind: 'preco.pc', label: 'PIS + COFINS', kind: 'pct', max: 100, tip: '9,25% no Lucro Real (não cumulativo) e 3,65% no Lucro Presumido (cumulativo).' })}
+        ${campo({ bind: 'preco.icms', label: 'ICMS', kind: 'pct', max: 100, tip: 'Alíquota de ICMS da venda (produtos). Use 0% se for serviço.' })}
+        ${campo({ bind: 'preco.iss', label: 'ISS', kind: 'pct', max: 100, tip: 'Alíquota de ISS (serviços), de 2% a 5%. Use 0% se for produto.' })}
+      </div>
+      <div class="fields" data-show-regime="simples hibrido">
+        ${campo({ bind: 'preco.das', label: 'Alíquota efetiva do DAS', kind: 'pct', max: 100, tip: 'Percentual que a empresa paga de DAS sobre o faturamento, já descontada a parcela a deduzir da tabela.' })}
+        ${campo({ bind: 'preco.pDasPC', label: 'Parte do PIS/COFINS no DAS', kind: 'pct', max: 100, tip: 'Que fatia do DAS é PIS e COFINS. No Anexo I fica perto de 15,7%. Essa parte some com a Reforma.' })}
+        ${campo({ bind: 'preco.pDasICMS', label: 'Parte do ICMS/ISS no DAS', kind: 'pct', max: 100, tip: 'Que fatia do DAS é ICMS ou ISS. No Anexo I fica perto de 34%. Essa parte diminui até sumir em 2033.' })}
+      </div>
+    </div>
+  </div>
+
+  <div class="section-title"><h2>Hoje x Novo, lado a lado</h2></div>
+  <div class="grid g2">
+    <div class="card"><div class="table-wrap"><table class="cmp" id="cmpTable"></table></div></div>
+    <div class="card"><h3>O que isso significa</h3><p class="desc">Frase pronta para conversar com o empresário.</p><div class="say" id="frase"></div>
+      <div class="mini-stats" id="precoMini"></div></div>
+  </div>
+
+  <div class="section-title"><h2>Custo da redução da jornada</h2>
+    <label class="switch"><input type="checkbox" data-bind="jornada.ativo" data-kind="bool"><span class="trk"></span>Incluir no preço</label></div>
+  <div class="grid g2">
+    <div class="card">
+      <h3>Dados da equipe ${tip('Simula a passagem da jornada semanal (por exemplo de 44h para 40h) sem redução de salário.')}</h3>
+      <p class="desc">Folha com encargos (INSS, FGTS, férias, 13º).</p>
+      <div class="fields">
+        ${campo({ bind: 'jornada.folha', label: 'Folha mensal com encargos', kind: 'money', tip: 'Custo total mensal da equipe que produz ou presta o serviço, com encargos.' })}
+        ${campo({ bind: 'jornada.func', label: 'Número de funcionários', kind: 'int', min: 1, tip: 'Quantas pessoas estão nessa folha.' })}
+        ${campo({ bind: 'jornada.hAtual', label: 'Jornada atual', kind: 'num', min: 1, suf: 'h/sem', tip: 'Horas semanais de hoje. O padrão da CLT é 44h.' })}
+        ${campo({ bind: 'jornada.hNova', label: 'Jornada nova', kind: 'num', min: 1, suf: 'h/sem', tip: 'Horas semanais depois da redução. Ex.: 40h.' })}
+        ${campo({ bind: 'jornada.pMO', label: '% da mão de obra no custo', kind: 'pct', max: 100, tip: 'Quanto dessa folha é custo deste produto ou serviço. Use 100% se toda a equipe trabalha nele.' })}
+        ${campo({ bind: 'jornada.qtdVendida', label: 'Quantidade vendida no mês', kind: 'int', min: 1, suf: 'un.', tip: 'Unidades vendidas por mês. O custo extra é dividido por elas.' })}
+      </div>
+      <h3 style="margin-top:20px">Como a empresa vai absorver ${tip('Escolha o que o empresário pretende fazer com as horas que deixam de ser trabalhadas.')}</h3>
+      <div class="choices" style="margin-top:10px">
+        <button type="button" class="choice" data-set="jornada.opcao" data-val="a"><i class="dot"></i><div><b>(a) Contratar mais gente</b><span>Mantém a produção contratando para cobrir as horas que faltam.</span></div></button>
+        <button type="button" class="choice" data-set="jornada.opcao" data-val="b"><i class="dot"></i><div><b>(b) Pagar hora extra</b><span>A mesma equipe cobre as horas, com adicional de hora extra.</span></div></button>
+        <button type="button" class="choice" data-set="jornada.opcao" data-val="c"><i class="dot"></i><div><b>(c) Aceitar a perda de produção</b><span>Não gasta mais, mas produz menos com o mesmo custo de folha.</span></div></button>
+      </div>
+      <div class="fields" data-show-opcao="b" style="margin-top:14px">
+        ${campo({ bind: 'jornada.adicHE', label: 'Adicional de hora extra', kind: 'pct', max: 200, tip: 'Mínimo legal de 50%. Convenções coletivas podem prever mais.' })}
+      </div>
+    </div>
+    <div class="card" data-jornada-body>
+      <h3>Resultado da jornada</h3>
+      <p class="desc" id="jorResumo"></p>
+      <div class="mini-stats" id="jorMini"></div>
+      <div class="say" id="jorFrase" style="margin-top:16px"></div>
+    </div>
+  </div>
+
+  <div class="section-title"><h2>Preço final: Reforma + jornada</h2></div>
+  <div class="card">
+    <div class="grid g2" style="align-items:center">
+      <div>
+        <div class="hint" style="margin:0">Preço final sugerido ao consumidor</div>
+        <div style="font-size:clamp(30px,5vw,44px); font-weight:800; letter-spacing:-.02em" id="pfFinal">&nbsp;</div>
+        <div class="hint" style="margin:2px 0 0" id="pfSub"></div>
+      </div>
+      <div>
+        <div class="stack" id="pfStack"></div>
+        <div class="legend" id="pfLegend"></div>
+      </div>
+    </div>
+    <div class="table-wrap" style="margin-top:18px"><table id="pfTable"></table></div>
+  </div>`;
+}
+
+function renderRelatorio() {
+  $('#tab-relatorio').innerHTML = `
+  <div class="card no-print" style="margin-bottom:16px">
+    <div class="fields" style="align-items:end">
+      <div class="field"><label for="repEsc">Nome do escritório</label><div class="input-wrap"><input id="repEsc" type="text" maxlength="80" data-bind="relatorio.escritorio" data-kind="text" placeholder="Ex.: Escritório Contábil Exemplo"></div></div>
+      <div class="field"><label for="repCli">Nome do cliente</label><div class="input-wrap"><input id="repCli" type="text" maxlength="80" data-bind="relatorio.cliente" data-kind="text" placeholder="Ex.: Empresa do Cliente Ltda."></div></div>
+      <div class="field"><button class="btn primary" type="button" id="btnPrint" style="width:100%; justify-content:center">${ICON.print}Imprimir / salvar PDF</button></div>
+    </div>
+  </div>
+  <div class="card report" id="report"></div>`;
+}
+
+/* ---------------------------------------------------------------------
+   7. PREENCHER CAMPOS A PARTIR DO ESTADO
+   --------------------------------------------------------------------- */
+function preencher(root = document) {
+  $$('[data-bind]', root).forEach(el => {
+    const v = getPath(S, el.dataset.bind);
+    const k = el.dataset.kind;
+    if (k === 'bool') el.checked = !!v;
+    else if (k === 'select' || k === 'text') el.value = v ?? '';
+    else el.value = fmtInput(v, k);
+  });
+}
+
+/* ---------------------------------------------------------------------
+   8. DIGITAÇÃO COM MÁSCARA BRASILEIRA E VALIDAÇÃO
+   --------------------------------------------------------------------- */
+function mascara(el) {
+  const kind = el.dataset.kind;
+  const maxDec = kind === 'int' ? 0 : 2;
+  const v = el.value, caret = el.selectionStart ?? v.length;
+  const teveNegativo = v.includes('-');
+  const antes = v.slice(0, caret).replace(/[^\d,]/g, '').length;
+  let raw = v.replace(/[^\d,]/g, '');
+  const c = raw.indexOf(',');
+  if (c >= 0) raw = raw.slice(0, c + 1) + raw.slice(c + 1).replace(/,/g, '');
+  if (maxDec === 0) raw = raw.replace(/,.*/, '');
+  let [int, dec] = raw.split(',');
+  int = (int || '').replace(/^0+(?=\d)/, '');
+  if (dec !== undefined) dec = dec.slice(0, maxDec);
+  const intF = int.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const out = dec !== undefined ? (intF || '0') + ',' + dec : intF;
+  el.value = out;
+  let pos = 0, vistos = 0;
+  while (pos < out.length && vistos < antes) { if (/[\d,]/.test(out[pos])) vistos++; pos++; }
+  try { el.setSelectionRange(pos, pos); } catch (e) {}
+  return teveNegativo;
+}
+
+function mostrarErro(bind, msg) {
+  const box = document.querySelector(`[data-err-for="${CSS.escape(bind)}"]`);
+  if (box) box.textContent = msg || '';
+  const input = document.querySelector(`[data-bind="${CSS.escape(bind)}"]`);
+  if (input && input.parentElement.classList.contains('input-wrap')) input.parentElement.classList.toggle('invalid', !!msg);
+}
+
+/* Valida e grava o valor do campo no estado. Valores fora da faixa são
+   ajustados para o limite e o usuário recebe uma mensagem amigável. */
+function gravar(el, teveNegativo) {
+  const bind = el.dataset.bind, kind = el.dataset.kind;
+  let val;
+  if (kind === 'bool') val = el.checked;
+  else if (kind === 'select' || kind === 'text') val = el.value;
+  else {
+    val = parseBR(el.value);
+    let msg = teveNegativo ? 'Valores negativos não são aceitos.' : '';
+    const max = el.dataset.max != null ? Number(el.dataset.max) : null;
+    const min = el.dataset.min != null ? Number(el.dataset.min) : null;
+    if (max != null && val > max) { msg = kind === 'pct' ? `Use um percentual entre 0% e ${NF0.format(max)}%. Ajustamos para ${NF0.format(max)}%.` : `O máximo é ${NF0.format(max)}.`; val = max; }
+    if (min != null && val < min && el.value !== '') { msg = `Informe pelo menos ${NF0.format(min)}.`; val = min; }
+    if (bind === 'jornada.hNova' && val > S.jornada.hAtual) msg = 'A jornada nova deve ser menor ou igual à atual. O cálculo usa a jornada atual.';
+    mostrarErro(bind, msg);
+  }
+  setPath(S, bind, val);
+  efeitosColaterais(bind);
+  salvar();
+  atualizar();
+}
+
+/* Quando um campo muda algo que afeta outros campos */
+function efeitosColaterais(bind) {
+  if (bind === 'params.ano') {
+    // trocar o ano carrega as alíquotas de referência daquele ano
+    const a = ANOS[S.params.ano];
+    Object.assign(S.params, { cbs: a.cbs, ibsUF: a.ibsUF, ibsMun: a.ibsMun, is: a.is, fPC: a.fPC, fICMS: a.fICMS });
+    preencher($('#tab-parametros'));
+  }
+  if (bind === 'params.subRegime') {
+    S.preco.pc = S.params.subRegime === 'real' ? 9.25 : 3.65;
+    preencher($('#tab-precificacao'));
+  }
+  if (/^compras\.fornecedores\.\d+\.regime$/.test(bind)) renderFornecedores();
+  if (bind === 'jornada.hAtual' || bind === 'jornada.hNova') {
+    mostrarErro('jornada.hNova', S.jornada.hNova > S.jornada.hAtual ? 'A jornada nova deve ser menor ou igual à atual. O cálculo usa a jornada atual.' : '');
+  }
+}
+
+/* ---------------------------------------------------------------------
+   9. ANIMAÇÃO DOS NÚMEROS
+   --------------------------------------------------------------------- */
+const reduzMov = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function animar(el, to, fmt) {
+  if (!el) return;
+  if (!fin(to)) { el.textContent = 'n/d'; el.dataset.v = ''; return; }
+  const from = el.dataset.v === undefined || el.dataset.v === '' ? null : parseFloat(el.dataset.v);
+  el.dataset.v = to;
+  if (from === null || reduzMov || Math.abs(from - to) < 0.0001 || el.offsetParent === null) { el.textContent = fmt(to); return; }
+  cancelAnimationFrame(el._raf);
+  const t0 = performance.now(), d = 500;
+  const passo = t => {
+    const p = Math.min(1, (t - t0) / d), e = 1 - Math.pow(1 - p, 3);
+    el.textContent = fmt(from + (to - from) * e);
+    if (p < 1) el._raf = requestAnimationFrame(passo);
+  };
+  el._raf = requestAnimationFrame(passo);
+  el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
+}
+const setTxt = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+const setHTML = (id, html) => { const el = document.getElementById(id); if (el) el.innerHTML = html; };
+
+/* ---------------------------------------------------------------------
+   10. ATUALIZAÇÃO EM TEMPO REAL
+   --------------------------------------------------------------------- */
+let R = null;
+function atualizar() {
+  R = calcTudo();
+  sincronizarEscolhas();
+  atualizarParametros();
+  atualizarCompras();
+  atualizarPreco();
+  atualizarRelatorio();
+}
+
+function sincronizarEscolhas() {
+  $$('[data-set]').forEach(b => b.classList.toggle('active', String(getPath(S, b.dataset.set)) === String(b.dataset.val)));
+  $$('[data-show-regime]').forEach(el => el.hidden = !el.dataset.showRegime.split(' ').includes(S.params.regime));
+  $$('[data-show-ano]').forEach(el => el.hidden = String(S.params.ano) !== el.dataset.showAno);
+  $$('[data-show-opcao]').forEach(el => el.hidden = S.jornada.opcao !== el.dataset.showOpcao);
+  const jb = $('[data-jornada-body]'); if (jb) jb.style.opacity = S.jornada.ativo ? 1 : .45;
+}
+
+function atualizarParametros() {
+  const a = aliquotas(), ano = S.params.ano;
+  animar($('#k1_total'), a.total * 100, pct);
+  setTxt('k1_total_sub', S.params.reducao ? `Com redução de ${S.params.reducao}% do produto` : 'Sem redução do produto');
+  animar($('#k1_cbs'), a.cbs * 100, pct);
+  setTxt('k1_cbs_sub', 'Substitui PIS, COFINS e IPI');
+  animar($('#k1_ibs'), a.ibs * 100, pct);
+  setTxt('k1_ibs_sub', `Estadual ${pct(a.ibsUF * 100)} + municipal ${pct(a.ibsMun * 100)}`);
+  setTxt('k1_fase', ANOS[ano].fase);
+  setTxt('k1_fase_sub', `Ano ${ano}`);
+  setTxt('anoDesc', ANOS[ano].desc);
+}
+
+function atualizarCompras() {
+  const C = R.compras, w = C.win;
+  // Avisos de contexto
+  let notas = '';
+  if (!C.tomaCredito) notas += `<div class="notice info">${ICON.info}<div><b>Sua empresa está no Simples tradicional e não aproveita crédito de IBS/CBS.</b> Por isso o comparativo é feito só pelo preço e pelo prazo. Se o crédito fizer diferença, avalie o Simples Híbrido na Aba 1.</div></div>`;
+  if (C.a.teste) notas += `<div class="notice info">${ICON.info}<div><b>2026 é o ano de teste.</b> O IBS/CBS destacado é pequeno e os créditos de PIS, COFINS e ICMS do sistema atual continuam valendo. Este comparativo considera apenas o crédito de IBS/CBS.</div></div>`;
+  else if (Number(S.params.ano) < 2033 && C.tomaCredito) notas += `<div class="notice info">${ICON.info}<div>Até 2032 ainda existe crédito de ICMS do sistema atual, que não entra neste comparativo. Ele tende a favorecer ainda mais os fornecedores do Regime Regular.</div></div>`;
+  setHTML('notasCompras', notas);
+
+  // KPIs
+  setTxt('k2_win', w.nome);
+  setTxt('k2_win_sub', `Custo real de ${brl(w.uVP)} por unidade`);
+  const s2 = C.segundo, pior = C.pior;
+  animar($('#k2_eco2'), s2 ? s2.eco : 0, brl);
+  setTxt('k2_eco2_sub', s2 ? `${pctF(s2.ecoPct)} mais barato que ${s2.nome}` : '');
+  animar($('#k2_ecoPior'), pior ? pior.eco : 0, brl);
+  setTxt('k2_ecoPior_sub', pior && pior !== w ? `${pctF(pior.ecoPct)} vs. ${pior.nome}` : '');
+  animar($('#k2_cred'), w.credito, brl);
+  setTxt('k2_cred_sub', `${brl(w.uCredito)} por unidade`);
+
+  // Cartões dos fornecedores
+  C.rows.forEach(r => {
+    const card = $('#sup_' + r.idx); if (!card) return;
+    card.classList.toggle('win', r === w);
+    const badge = $('#sup_badge_' + r.idx); if (badge) badge.hidden = r !== w;
+    animar($(`#sr_${r.idx}_cred`), r.credito, brl);
+    animar($(`#sr_${r.idx}_liq`), r.uLiq, brl);
+    animar($(`#sr_${r.idx}_vp`), r.uVP, brl);
+  });
+
+  // Alertas: efeito crédito e efeito prazo
+  let al = '';
+  const mb = C.maisBaratoPreco, ml = C.maisBaratoLiq;
+  if (mb !== ml) {
+    al += `<div class="notice alert">${ICON.bulb}<div><b>Atenção ao efeito crédito:</b> ${esc(mb.nome)} tem o menor preço na nota (${brl(mb.bruto)}), mas ${esc(ml.nome)} sai mais barato de verdade.
+      A nota de ${esc(ml.nome)} gera ${brl(ml.credito)} de crédito de IBS/CBS, que você abate dos impostos a pagar${mb.credito > 0 ? `, contra apenas ${brl(mb.credito)} de ${esc(mb.nome)}` : `, enquanto ${esc(mb.nome)} não gera crédito`}.
+      Resultado: custo líquido de ${brl(ml.liquido)} contra ${brl(mb.liquido)}. Preço baixo sem crédito pode sair caro.</div></div>`;
+  }
+  if (w !== ml) {
+    al += `<div class="notice gold">${ICON.info}<div><b>O prazo virou o jogo:</b> ${esc(ml.nome)} tem o menor custo líquido, mas ${esc(w.nome)} dá ${w.prazo} dias para pagar. Com juros de ${pct(S.compras.juros)} ao mês, isso vale ${brl(w.liquido - w.vp)} e faz dele a melhor compra.</div></div>`;
+  }
+  setHTML('alertas', al);
+
+  // Tabela comparativa
+  setHTML('supTable', `<thead><tr><th>Fornecedor</th><th>Regime</th><th>Valor pago</th><th>Crédito</th><th>Custo líquido</th><th>Ajustado pelo prazo</th><th>Por unidade</th><th>Diferença p/ melhor</th></tr></thead><tbody>
+    ${C.ordenados.map(r => `<tr class="${r === w ? 'win' : ''}"><td class="strong">${esc(r.nome)} ${r === w ? '<span class="badge win">★ Melhor compra</span>' : ''}</td>
+      <td>${REGIMES_FORN[r.regime].replace(/ \(.*\)/, '')}</td><td>${brl(r.bruto)}</td><td>${brl(r.credito)}</td><td>${brl(r.liquido)}</td><td class="strong">${brl(r.vp)}</td><td>${brl(r.uVP)}</td>
+      <td>${r === w ? '<span class="badge soft">vencedor</span>' : `${sbrl(r.eco)} <span style="color:var(--muted)">(${pctF(r.ecoPct)})</span>`}</td></tr>`).join('')}</tbody>`);
+
+  // Preço de empate (fornecedores sem crédito aparecem primeiro)
+  const outros = C.rows.filter(r => r !== w).sort((x, y) => (x.fr > 0) - (y.fr > 0) || y.eco - x.eco);
+  setHTML('empateList', outros.map(r => {
+    const imp = !(r.empate > 0);
+    return `<div class="empate-row"><div><b>${esc(r.nome)}</b> ${r.fr === 0 ? '<span class="badge soft">sem crédito</span>' : ''}<div class="hint" style="margin:2px 0 0">Hoje: ${brl(r.preco)} por unidade</div></div>
+      <div style="text-align:right">${imp ? '<b class="up">Não empata nem com preço zero</b>' : `<b>${brl(r.empate)}</b> por unidade<div class="hint" style="margin:2px 0 0">baixar ${brl(r.reducaoEmpate)} (${pctF(r.preco > 0 ? r.reducaoEmpate / r.preco : 0)})</div>`}</div></div>`;
+  }).join('') || '<p class="hint">Cadastre mais fornecedores.</p>');
+
+  // Simulador de negociação
+  const sel = $('#simSel');
+  if (sel) {
+    const opts = outros.map(r => `<option value="${r.idx}">${esc(r.nome)}</option>`).join('');
+    if (sel.dataset.opts !== opts) { sel.innerHTML = opts; sel.dataset.opts = opts; }
+    if (!outros.some(r => r.idx === S.compras.simIdx)) S.compras.simIdx = outros[0] ? outros[0].idx : -1;
+    sel.value = S.compras.simIdx;
+    const r = C.rows[S.compras.simIdx];
+    if (r) {
+      // sem preço digitado, o simulador começa com o preço atual do fornecedor
+      if (!(S.compras.simPreco > 0)) {
+        S.compras.simPreco = r.preco;
+        const inp = $('#f_compras_simPreco');
+        if (inp && document.activeElement !== inp) inp.value = fmtInput(r.preco, 'money');
+      }
+      const p = S.compras.simPreco;
+      // mesmo cálculo do comparador, com o preço negociado
+      const vp = (p * C.q + r.frete) * (1 - r.fr) / r.fatorPrazo;
+      const ganha = vp < w.vp - 0.005;
+      setHTML('simRes', `<div class="mini-stats" style="margin-top:0">
+        <div class="mini"><small>Preço de empate</small><strong>${fin(r.empate) && r.empate > 0 ? brl(r.empate) : 'n/d'}</strong></div>
+        <div class="mini"><small>Custo ajustado com ${brl(p)}</small><strong>${brl(vp)}</strong></div>
+        <div class="mini"><small>Melhor compra atual</small><strong>${brl(w.vp)}</strong></div></div>
+        <div class="notice ${ganha ? 'info' : 'gold'}" style="margin:14px 0 0">${ganha ? ICON.bulb : ICON.info}<div>${ganha
+          ? `<b>Com ${brl(p)}, ${esc(r.nome)} passa a ser a melhor compra</b>, economizando ${brl(w.vp - vp)} no pedido.`
+          : `Com ${brl(p)}, ${esc(r.nome)} ainda fica ${brl(vp - w.vp)} acima da melhor compra. Precisa chegar a ${fin(r.empate) && r.empate > 0 ? brl(r.empate) : 'n/d'} por unidade.`}</div></div>`);
+    } else setHTML('simRes', '');
+  }
+}
+
+function atualizarPreco() {
+  const { hoje, novo, novoJ, jor, efeitos: E, compras } = R;
+  const a = aliquotas(), reg = S.params.regime, ano = S.params.ano;
+  const ok = hoje.ok && novo.ok;
+  const p = S.preco;
+  setTxt('errPreco', (p.df + p.dv + p.margem) >= 100 ? 'Despesas fixas + variáveis + margem passam de 100% do preço. Reduza algum desses percentuais.' : '');
+  setTxt('puxarInfo', `Melhor compra: ${compras.win.nome} (${brl(compras.win.uLiq)} líquido por unidade)`);
+
+  let notas = '';
+  if (reg === 'simples') notas = `<div class="notice info">${ICON.info}<div><b>Simples tradicional:</b> o IBS/CBS fica dentro do DAS, então o preço não muda por causa da Reforma. Mas seus clientes empresas aproveitam pouco crédito na sua nota, o que pode fazer você perder competitividade para concorrentes do Regime Regular ou do Simples Híbrido.</div></div>`;
+  if (a.teste && reg !== 'simples') notas += `<div class="notice info">${ICON.info}<div><b>2026, ano de teste:</b> CBS e IBS aparecem destacados, mas são compensados com PIS/COFINS. O preço ao consumidor não muda por isso.</div></div>`;
+  setHTML('notasPreco', notas);
+
+  // KPIs
+  animar($('#k3_preco'), ok ? novoJ.final : NaN, brl);
+  setTxt('k3_preco_sub', `Ano ${ano}${S.jornada.ativo ? ', com jornada' : ''}`);
+  const varPct = E.atual > 0 ? E.total / E.atual : 0;
+  const kv = $('#k3_var'); animar(kv, varPct, spctF); kv.className = 'val ' + (varPct > 0.0005 ? 'up' : varPct < -0.0005 ? 'down' : '');
+  setTxt('k3_var_sub', `${sbrl(E.total)} sobre ${brl(E.atual)}`);
+  animar($('#k3_ref'), E.reforma, sbrl);
+  setTxt('k3_ref_sub', E.atual > 0 ? `${spctF(E.reforma / E.atual)} sobre o preço atual` : '');
+  animar($('#k3_jor'), E.jornada, sbrl);
+  setTxt('k3_jor_sub', S.jornada.ativo ? `${spctF(E.atual > 0 ? E.jornada / E.atual : 0)} sobre o preço atual` : 'Desligado');
+
+  // Tabela Hoje x Novo
+  const nomeTribHoje = reg === 'regular' ? 'PIS/COFINS + ICMS + ISS' : 'DAS';
+  const nomeTribNovo = reg === 'regular' ? 'Tributos antigos que restam' : (reg === 'simples' ? 'DAS (com IBS/CBS dentro)' : 'DAS sem IBS/CBS');
+  const ibsCbsCel = v => reg === 'simples' ? '<span style="color:var(--muted)">no DAS</span>' : (a.teste ? `${brl(v)} <small style="color:var(--muted)">(informativo)</small>` : brl(v));
+  setHTML('cmpTable', `<thead><tr><th></th><th>Hoje</th><th>Novo (${ano})</th></tr></thead><tbody>
+    <tr><td>Custo de aquisição</td><td>${brl(p.custoHoje)}</td><td class="col-new">${brl(novoJ.custo)}${jor.porUnidade > 0 ? `<br><small style="color:var(--muted)">inclui ${brl(jor.porUnidade)} da jornada</small>` : ''}</td></tr>
+    <tr><td>Preço sem tributos ${tip('O que fica para a empresa pagar custo, despesas e lucro.')}</td><td>${brl(hoje.Pliq)}</td><td>${brl(novoJ.Pliq)}</td></tr>
+    <tr><td>Tributos por dentro</td><td>${brl(hoje.trib)}<br><small style="color:var(--muted)">${nomeTribHoje}: ${pctF(hoje.T)}</small></td><td>${brl(novoJ.tribAntigos)}<br><small style="color:var(--muted)">${nomeTribNovo}: ${pctF(novoJ.Tin)}</small></td></tr>
+    ${novoJ.IS > 0 ? `<tr><td>Imposto Seletivo</td><td>${brl(0)}</td><td>${brl(novoJ.IS)}</td></tr>` : ''}
+    <tr><td>CBS destacada ${tip('Imposto federal novo, mostrado separado na nota, "por fora" do preço.')}</td><td>${brl(0)}</td><td>${ibsCbsCel(novoJ.cbsV)}</td></tr>
+    <tr><td>IBS destacado</td><td>${brl(0)}</td><td>${ibsCbsCel(novoJ.ibsV)}</td></tr>
+    <tr class="total"><td>Preço final ao consumidor</td><td>${brl(hoje.final)}</td><td>${brl(novoJ.final)}</td></tr>
+    <tr><td>Crédito das compras ${tip('IBS/CBS pago na compra que você abate do IBS/CBS da venda.')}</td><td>n/a</td><td>${brl(novoJ.credito)}</td></tr>
+    <tr><td>Tributo líquido a pagar ${tip('Tudo o que a empresa recolhe por unidade vendida, já abatidos os créditos.')}</td><td>${brl(hoje.trib)}</td><td>${brl(novoJ.tribLiq)}${novoJ.ibsCbsLiquido < 0 ? '<br><small style="color:var(--muted)">IBS/CBS com saldo credor</small>' : ''}</td></tr>
+    <tr><td>Lucro por unidade</td><td>${brl(hoje.lucro)}</td><td>${brl(novoJ.lucro)}</td></tr>
+    <tr><td>Margem real ${tip('Lucro dividido pelo preço sem tributos.')}</td><td>${pctF(hoje.margem)}</td><td>${pctF(novoJ.margem)}</td></tr>
+    <tr><td>Margem se mantiver o preço atual ${tip('Quanto sobraria de margem se você não mexer no preço de ' + brl(p.precoAtual) + '.')}</td><td>${pctF(hoje.margemAtual)}</td><td><b class="${novoJ.margemAtual < hoje.margem - 0.0005 ? 'up' : 'down'}">${pctF(novoJ.margemAtual)}</b></td></tr>
+  </tbody>`);
+
+  // Frase pronta
+  const dR = novo.final - E.atual, pR = E.atual > 0 ? dR / E.atual : 0;
+  const verbo = (d) => d > 0.005 ? 'sobe' : d < -0.005 ? 'cai' : 'fica igual';
+  let f = `Só com a Reforma (${ano}), o preço ao consumidor que mantém sua margem de <b>${pct(p.margem)}</b> ${verbo(dR)} de <b>${brl(E.atual)}</b> para <b>${brl(novo.final)}</b>`;
+  f += Math.abs(dR) > 0.005 ? ` (${sbrl(dR)}, ${spctF(pR)}).` : '.';
+  if (S.jornada.ativo && jor.porUnidade > 0) f += ` Somando o custo da nova jornada (${brl(jor.porUnidade)} por unidade), o preço sugerido ${verbo(E.total)} para <b>${brl(novoJ.final)}</b> (${spctF(E.atual > 0 ? E.total / E.atual : 0)} sobre o preço atual).`;
+  if (novoJ.final < E.atual - 0.005) f += ` Se preferir <b>manter o preço atual</b>, sua margem passa a ser de <b>${pctF(novoJ.margemAtual)}</b>.`;
+  else if (novoJ.final > E.atual + 0.005) f += ` Se <b>não reajustar</b>, sua margem cai para <b>${pctF(novoJ.margemAtual)}</b>.`;
+  setHTML('frase', ok ? f : 'Revise os percentuais: despesas, margem e tributos não podem somar 100% ou mais.');
+  setHTML('precoMini', `<div class="mini"><small>IBS + CBS na venda</small><strong>${brl(novoJ.cbsV + novoJ.ibsV)}</strong></div>
+    <div class="mini"><small>Crédito das compras</small><strong>${brl(novoJ.credito)}</strong></div>
+    <div class="mini"><small>IBS/CBS líquido</small><strong>${brl(novoJ.ibsCbsLiquido)}</strong></div>
+    ${reg === 'simples' ? `<div class="mini"><small>IBS/CBS estimado no DAS</small><strong>${brl(novoJ.embutidoDAS)}</strong></div>` : ''}`);
+
+  // Jornada
+  const j = S.jornada;
+  const opTxt = { a: 'contratando mais gente', b: 'pagando hora extra', c: 'aceitando a perda de produção' }[j.opcao];
+  setTxt('jorResumo', `Jornada de ${NFP.format(jor.ha)}h para ${NFP.format(jor.hn)}h por semana, ${opTxt}.`);
+  let extra = '';
+  if (j.opcao === 'a') extra = `<div class="mini"><small>Contratações necessárias</small><strong>${NF0.format(jor.contratacoes)} pessoa(s)</strong><small>cálculo exato: ${NF2.format(jor.contratacoesExatas)}</small></div>`;
+  if (j.opcao === 'b') extra = `<div class="mini"><small>Horas extras por mês</small><strong>${NF0.format(jor.horasExtras)} h</strong></div>`;
+  if (j.opcao === 'c') extra = `<div class="mini"><small>Produção perdida por mês</small><strong>${NF0.format(jor.perdaUnid)} un.</strong></div>`;
+  setHTML('jorMini', `<div class="mini"><small>Aumento do custo da hora</small><strong>${spctF(jor.aumentoHora)}</strong></div>
+    <div class="mini"><small>${j.opcao === 'c' ? 'Custo equivalente/mês' : 'Custo adicional mensal'}</small><strong>${brl(jor.custoEquivalente)}</strong>${j.opcao === 'c' ? '<small>sem desembolso extra</small>' : ''}</div>
+    <div class="mini"><small>Impacto por unidade</small><strong>${brl(jor.porUnidadeBruto)}</strong></div>
+    <div class="mini"><small>Reajuste p/ manter margem</small><strong>${spctF(novo.final > 0 ? (precoNovo(p.custoNovo + jor.porUnidadeBruto).final / novo.final - 1) : 0)}</strong></div>${extra}`);
+  setHTML('jorFrase', j.ativo
+    ? `A nova jornada custa <b>${brl(jor.porUnidadeBruto)}</b> por unidade. Para manter a margem, o preço precisa de <b>${spctF(E.reajJornada)}</b> a mais, ou seja, <b>${sbrl(E.jornada)}</b> por unidade.`
+    : 'O custo da jornada está desligado e não entra no preço final. Ligue a chave "Incluir no preço" para somar.');
+
+  // Preço final: Reforma + jornada
+  animar($('#pfFinal'), ok ? novoJ.final : NaN, brl);
+  setTxt('pfSub', `Preço atual ${brl(E.atual)} · reajuste total ${sbrl(E.total)} (${spctF(E.atual > 0 ? E.total / E.atual : 0)})`);
+  const comps = [
+    { k: 'Reforma (tributos e créditos)', v: E.reforma, c: 'var(--c-tax)' },
+    { k: 'Redução da jornada', v: E.jornada, c: 'var(--c-cost)' },
+    { k: 'Ajuste para a margem desejada', v: E.gap, c: 'var(--c-muted)' }
+  ];
+  const somaAbs = comps.reduce((s, c) => s + Math.abs(c.v), 0) || 1;
+  setHTML('pfStack', comps.map(c => `<i style="flex:0 0 ${Math.abs(c.v) / somaAbs * 100}%; background:${c.c}" data-tip="${esc(c.k)}: ${sbrl(c.v)}"></i>`).join(''));
+  setHTML('pfLegend', comps.map(c => `<span><i style="background:${c.c}"></i>${c.k}: ${NF0.format(Math.abs(c.v) / somaAbs * 100)}%</span>`).join(''));
+  setHTML('pfTable', `<thead><tr><th>Fator</th><th>Efeito no preço</th><th>% sobre o preço atual</th><th>Peso no reajuste</th></tr></thead><tbody>
+    ${comps.map(c => `<tr><td>${c.k}</td><td>${sbrl(c.v)}</td><td>${spctF(E.atual > 0 ? c.v / E.atual : 0)}</td><td>${NF0.format(Math.abs(c.v) / somaAbs * 100)}%</td></tr>`).join('')}
+    <tr class="win"><td class="strong">Reajuste total</td><td class="strong">${sbrl(E.total)}</td><td class="strong">${spctF(E.atual > 0 ? E.total / E.atual : 0)}</td><td>100%</td></tr></tbody>`);
+}
+
+/* ---------------------------------------------------------------------
+   11. GRÁFICOS EM SVG (sem biblioteca)
+   --------------------------------------------------------------------- */
+// barra horizontal com a ponta arredondada (a base fica reta, presa ao eixo)
+function hbar(x, y, w, h, r = 4) {
+  if (w <= 0) return '';
+  r = Math.min(r, w, h / 2);
+  return `M${x},${y}h${w - r}a${r},${r} 0 0 1 ${r},${r}v${h - 2 * r}a${r},${r} 0 0 1 ${-r},${r}h${-(w - r)}z`;
+}
+function vbar(x, y, w, h, r = 4) {
+  if (h <= 0) return '';
+  r = Math.min(r, h, w / 2);
+  return `M${x},${y + h}v${-(h - r)}a${r},${r} 0 0 1 ${r},${-r}h${w - 2 * r}a${r},${r} 0 0 1 ${r},${r}v${h - r}z`;
+}
+const brlCurto = n => 'R$ ' + (Math.abs(n) >= 10000 ? NF0.format(n) : NF2.format(n));
+
+function graficoFornecedores(el) {
+  const C = R.compras, rows = C.ordenados;
+  const W = Math.max(520, el.clientWidth || 640);
+  const padL = 150, padR = 96, top = 34, rowH = 58, barH = 16;
+  const H = top + rows.length * rowH + 10;
+  const max = Math.max(...rows.map(r => Math.max(r.uBruto, r.uVP)), 1) * 1.02;
+  const x = v => (W - padL - padR) * v / max;
+  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Comparativo de fornecedores: preço pago e custo líquido por unidade">`;
+  // legenda
+  s += `<rect x="${padL}" y="6" width="11" height="11" rx="3" class="m-muted"/><text x="${padL + 16}" y="16" class="lbl">Preço pago por unidade</text>`;
+  s += `<rect x="${padL + 190}" y="6" width="11" height="11" rx="3" class="m-cost"/><text x="${padL + 206}" y="16" class="lbl">Custo líquido ajustado</text>`;
+  rows.forEach((r, i) => {
+    const y = top + i * rowH;
+    const nome = r.nome.length > 20 ? r.nome.slice(0, 19) + '…' : r.nome;
+    s += `<text x="${padL - 12}" y="${y + 18}" text-anchor="end" class="lbl">${esc(nome)}</text>`;
+    if (r === C.win) s += `<text x="${padL - 12}" y="${y + 36}" text-anchor="end" class="val" style="fill:var(--gold-ink)">★ Melhor compra</text>`;
+    s += `<path d="${hbar(padL, y + 2, x(r.uBruto), barH)}" class="m-muted" data-tip="${esc(r.nome)}: preço pago ${brl(r.uBruto)} por unidade"/>`;
+    s += `<text x="${padL + x(r.uBruto) + 8}" y="${y + 14}" class="val">${brl(r.uBruto)}</text>`;
+    s += `<path d="${hbar(padL, y + 2 + barH + 2, x(r.uVP), barH)}" class="m-cost" data-tip="${esc(r.nome)}: crédito ${brl(r.uCredito)}, custo líquido ${brl(r.uLiq)}, ajustado pelo prazo ${brl(r.uVP)} por unidade"/>`;
+    s += `<text x="${padL + x(r.uVP) + 8}" y="${y + 32}" class="val">${brl(r.uVP)}</text>`;
+  });
+  s += `<line x1="${padL}" x2="${padL}" y1="${top - 4}" y2="${H - 6}" class="grid-l"/></svg>`;
+  el.innerHTML = s;
+}
+
+function graficoCascata(el) {
+  const n = R.novoJ, j = R.jor;
+  const itens = [
+    { k: 'Custo', v: n.custo - j.porUnidade, t: 'cost' },
+    ...(j.porUnidade > 0 ? [{ k: 'Jornada', v: j.porUnidade, t: 'cost' }] : []),
+    { k: 'Despesas', v: n.despesas, t: 'cost' },
+    { k: 'Margem', v: n.lucro, t: 'cost' },
+    ...(n.tribAntigos > 0.004 ? [{ k: S.params.regime === 'regular' ? 'Trib. antigos' : 'DAS', v: n.tribAntigos, t: 'tax' }] : []),
+    ...(n.IS > 0.004 ? [{ k: 'Seletivo', v: n.IS, t: 'tax' }] : []),
+    ...(n.porFora ? [{ k: 'CBS', v: n.cbsV, t: 'tax' }, { k: 'IBS', v: n.ibsV, t: 'tax' }] : [])
+  ];
+  const total = itens.reduce((s, i) => s + i.v, 0);
+  itens.push({ k: 'Preço final', v: total, t: 'total' });
+  const W = Math.max(560, el.clientWidth || 700), H = 300, padL = 16, padR = 16, top = 46, bottom = 40;
+  const slot = (W - padL - padR) / itens.length, bw = Math.min(64, slot * 0.62);
+  const y = v => (H - bottom) - (H - top - bottom) * v / (total || 1);
+  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Cascata do preço de venda">`;
+  s += `<rect x="${padL}" y="6" width="11" height="11" rx="3" class="m-cost"/><text x="${padL + 16}" y="16" class="lbl">Custos, despesas e margem</text>`;
+  s += `<rect x="${padL + 200}" y="6" width="11" height="11" rx="3" class="m-tax"/><text x="${padL + 216}" y="16" class="lbl">Tributos</text>`;
+  s += `<rect x="${padL + 290}" y="6" width="11" height="11" rx="3" class="m-total"/><text x="${padL + 306}" y="16" class="lbl">Preço final</text>`;
+  s += `<line x1="${padL}" x2="${W - padR}" y1="${H - bottom}" y2="${H - bottom}" class="grid-l"/>`;
+  let acc = 0;
+  itens.forEach((it, i) => {
+    const cx = padL + slot * i + (slot - bw) / 2;
+    const base = it.t === 'total' ? 0 : acc;
+    const yTop = y(base + it.v), h = y(base) - yTop;
+    const cls = it.t === 'cost' ? 'm-cost' : it.t === 'tax' ? 'm-tax' : 'm-total';
+    const d = it.t === 'total' ? vbar(cx, yTop, bw, h) : `M${cx},${yTop}h${bw}v${Math.max(0, h)}h${-bw}z`;
+    s += `<path d="${d}" class="${cls}" data-tip="${esc(it.k)}: ${brl(it.v)} (${pctF(total ? it.v / total : 0)} do preço final)"/>`;
+    if (i < itens.length - 1) s += `<line x1="${cx + bw}" x2="${cx + slot}" y1="${y(base + it.v)}" y2="${y(base + it.v)}" class="conn"/>`;
+    s += `<text x="${cx + bw / 2}" y="${yTop - 7}" text-anchor="middle" class="val">${brlCurto(it.v)}</text>`;
+    s += `<text x="${cx + bw / 2}" y="${H - bottom + 18}" text-anchor="middle" class="lbl">${esc(it.k)}</text>`;
+    if (it.t !== 'total') acc += it.v;
+  });
+  s += '</svg>';
+  el.innerHTML = s;
+}
+
+/* ---------------------------------------------------------------------
+   12. RELATÓRIO
+   --------------------------------------------------------------------- */
+function atualizarRelatorio() {
+  const box = $('#report'); if (!box) return;
+  const { compras: C, hoje, novo, novoJ, jor, efeitos: E } = R;
+  const w = C.win, a = aliquotas(), ano = S.params.ano;
+  const regTxt = { simples: 'Simples Nacional', hibrido: 'Simples Híbrido', regular: S.params.subRegime === 'real' ? 'Regime Regular (Lucro Real)' : 'Regime Regular (Lucro Presumido)' }[S.params.regime];
+  const hojeData = new Date().toLocaleDateString('pt-BR');
+  const comps = [['Reforma (tributos e créditos)', E.reforma], ['Redução da jornada', E.jornada], ['Ajuste para a margem desejada', E.gap]];
+  const somaAbs = comps.reduce((s, c) => s + Math.abs(c[1]), 0) || 1;
+  const efeitoCredito = C.maisBaratoPreco !== C.maisBaratoLiq;
+
+  box.innerHTML = `
+    <div class="rep-head">
+      <div><div class="hint" style="margin:0; color:var(--gold-ink); font-weight:700">${esc(S.relatorio.escritorio || 'Escritório de contabilidade')}</div>
+        <h2>Simulação da Reforma Tributária</h2>
+        <div style="color:var(--muted)">Compras e precificação · ${esc(S.relatorio.cliente || 'Cliente')}</div></div>
+      <div class="meta">Emitido em ${hojeData}<br>Ano simulado: <b>${ano}</b> (${ANOS[ano].fase})<br>${regTxt}</div>
+    </div>
+    <div class="kpis">
+      <div class="kpi hero"><div class="lbl">Melhor compra</div><div class="val" style="font-size:20px">${esc(w.nome)}</div><div class="sub">${brl(w.uVP)} por unidade</div></div>
+      <div class="kpi goldk"><div class="lbl">Economia no pedido</div><div class="val">${brl(C.segundo ? C.segundo.eco : 0)}</div><div class="sub">vs. 2ª melhor opção</div></div>
+      <div class="kpi"><div class="lbl">Preço novo sugerido</div><div class="val">${brl(novoJ.final)}</div><div class="sub">hoje ${brl(E.atual)}</div></div>
+      <div class="kpi"><div class="lbl">Reajuste necessário</div><div class="val ${E.total > 0.005 ? 'up' : 'down'}">${spctF(E.atual > 0 ? E.total / E.atual : 0)}</div><div class="sub">${sbrl(E.total)} por unidade</div></div>
+    </div>
+
+    <div class="rep-block"><h4>Resumo executivo</h4>
+      <ul class="rep-list">
+        <li><b>Comprar de ${esc(w.nome)}</b> (${REGIMES_FORN[w.regime]}): custo real de ${brl(w.uVP)} por unidade, já descontado o crédito de IBS/CBS de ${brl(w.uCredito)} e ajustado pelo prazo de ${w.prazo} dias.</li>
+        ${C.segundo ? `<li>Economia de <b>${brl(C.segundo.eco)}</b> (${pctF(C.segundo.ecoPct)}) no pedido de ${NF0.format(C.q)} unidades em relação a ${esc(C.segundo.nome)}${C.pior && C.pior !== C.segundo ? `, e de ${brl(C.pior.eco)} (${pctF(C.pior.ecoPct)}) em relação a ${esc(C.pior.nome)}` : ''}.</li>` : ''}
+        ${efeitoCredito ? `<li><b>Efeito crédito:</b> ${esc(C.maisBaratoPreco.nome)} tem o menor preço na nota, mas ${esc(C.maisBaratoLiq.nome)} sai mais barato depois do crédito de IBS/CBS.</li>` : ''}
+        <li><b>Preço novo sugerido: ${brl(novoJ.final)}</b> ao consumidor, mantendo margem de ${pct(S.preco.margem)} sobre o preço sem tributos (CBS ${brl(novoJ.cbsV)} e IBS ${brl(novoJ.ibsV)} ${novoJ.porFora ? 'destacados na nota' : S.params.regime === 'simples' ? 'dentro do DAS' : 'informativos'}).</li>
+        <li><b>Reajuste necessário: ${sbrl(E.total)} (${spctF(E.atual > 0 ? E.total / E.atual : 0)})</b> sobre o preço atual de ${brl(E.atual)}. Peso de cada fator: ${comps.map(c => `${c[0].toLowerCase()} ${NF0.format(Math.abs(c[1]) / somaAbs * 100)}% (${sbrl(c[1])})`).join('; ')}.</li>
+        ${S.jornada.ativo ? `<li>Redução da jornada de ${NFP.format(jor.ha)}h para ${NFP.format(jor.hn)}h: custo da hora ${spctF(jor.aumentoHora)}, custo adicional de ${brl(jor.custoEquivalente)} por mês e ${brl(jor.porUnidade)} por unidade.</li>` : ''}
+        <li>Se o preço atual for mantido, a margem passa de ${pctF(hoje.margemAtual)} para <b>${pctF(novoJ.margemAtual)}</b>.</li>
+      </ul></div>
+
+    <div class="rep-block"><h4>Custo líquido por fornecedor</h4><div class="chart" id="chartForn"></div></div>
+    <div class="rep-block"><h4>Como se forma o preço novo</h4><div class="chart" id="chartCascata"></div></div>
+
+    <div class="rep-block"><h4>Comparativo de fornecedores (pedido de ${NF0.format(C.q)} un.)</h4>
+      <div class="table-wrap"><table><thead><tr><th>Fornecedor</th><th>Valor pago</th><th>Crédito</th><th>Custo líquido</th><th>Ajustado prazo</th><th>Diferença</th></tr></thead><tbody>
+      ${C.ordenados.map(r => `<tr class="${r === w ? 'win' : ''}"><td class="strong">${esc(r.nome)}</td><td>${brl(r.bruto)}</td><td>${brl(r.credito)}</td><td>${brl(r.liquido)}</td><td>${brl(r.vp)}</td><td>${r === w ? 'melhor' : sbrl(r.eco)}</td></tr>`).join('')}
+      </tbody></table></div></div>
+
+    <div class="rep-block"><h4>Premissas</h4>
+      <ul class="rep-list" style="color:var(--muted); font-size:13px">
+        <li>Alíquotas usadas: CBS ${pct(S.params.cbs)}, IBS estadual ${pct(S.params.ibsUF)}, IBS municipal ${pct(S.params.ibsMun)}, Imposto Seletivo ${pct(S.params.is)}${S.params.reducao ? `, com redução de ${S.params.reducao}% do produto (alíquota efetiva IBS + CBS de ${pctF(a.total)})` : ''}.</li>
+        <li>PIS/COFINS ainda cobrado: ${pct(S.params.fPC)} do normal. ICMS/ISS ainda cobrado: ${pct(S.params.fICMS)} do normal. Juros de ${pct(S.compras.juros)} ao mês para o prazo.</li>
+        <li>Despesas fixas ${pct(S.preco.df)}, variáveis ${pct(S.preco.dv)} e margem ${pct(S.preco.margem)} sobre o preço sem tributos.</li>
+        <li>Alíquotas a partir de 2027 são estimativas de referência e devem ser conferidas na legislação vigente.</li>
+      </ul></div>
+    <div class="rep-foot">Ferramenta de simulação para apoio à decisão. Não substitui a análise do contador.</div>`;
+  if ($('#tab-relatorio').classList.contains('active')) desenharGraficos();
+}
+function desenharGraficos() {
+  const f = $('#chartForn'), c = $('#chartCascata');
+  if (f) graficoFornecedores(f);
+  if (c) graficoCascata(c);
+}
+
+/* ---------------------------------------------------------------------
+   13. EVENTOS
+   --------------------------------------------------------------------- */
+function irPara(tab) {
+  S.ui.tab = tab; salvar();
+  $$('.tab').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('active', on); b.setAttribute('aria-selected', on); });
+  $$('.panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tab));
+  if (tab === 'relatorio') desenharGraficos();
+  window.scrollTo({ top: 0, behavior: reduzMov ? 'auto' : 'smooth' });
+}
+
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+function aplicarTema() {
+  document.documentElement.setAttribute('data-theme', S.ui.theme);
+  $('#btnTheme').innerHTML = S.ui.theme === 'dark' ? ICON.sun : ICON.moon;
+}
+
+function montarTudo() {
+  renderParametros(); renderCompras(); renderPrecificacao(); renderRelatorio();
+  preencher();
+  aplicarTema();
+  atualizar();
+  irPara(S.ui.tab || 'parametros');
+}
+
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (!el.dataset || !el.dataset.bind) return;
+  const k = el.dataset.kind;
+  if (k === 'text') { setPath(S, el.dataset.bind, el.value); salvar(); atualizar(); return; }
+  if (k === 'bool' || k === 'select') return;
+  // ponto digitado (teclado numérico, celular) vira vírgula decimal; os pontos de milhar a máscara coloca sozinha
+  if (e.data && e.data.includes('.') && k !== 'int' && !el.value.includes(',')) {
+    const c = el.selectionStart, ini = c - e.data.length;
+    const pos = ini >= 0 && el.value.slice(ini, c) === e.data ? ini + e.data.lastIndexOf('.') : -1;
+    if (pos >= 0) { el.value = el.value.slice(0, pos) + ',' + el.value.slice(pos + 1); try { el.setSelectionRange(c, c); } catch (err) {} }
+  }
+  const neg = mascara(el);
+  gravar(el, neg);
+});
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.id === 'simSel') { S.compras.simIdx = Number(el.value); S.compras.simPreco = 0; preencher($('#tab-compras')); salvar(); atualizar(); return; }
+  if (el.dataset && (el.dataset.kind === 'bool' || el.dataset.kind === 'select')) gravar(el);
+});
+document.addEventListener('focusout', e => {
+  // ao sair do campo, mostra o número completo (ex.: "112" vira "112,00")
+  const el = e.target;
+  if (el.dataset && el.dataset.bind && ['money', 'pct', 'int', 'num'].includes(el.dataset.kind)) el.value = fmtInput(getPath(S, el.dataset.bind), el.dataset.kind);
+});
+document.addEventListener('click', e => {
+  const t = e.target.closest('button, [data-tab]');
+  if (!t) return;
+  if (t.dataset.tab) return irPara(t.dataset.tab);
+  if (t.dataset.set) {
+    const v = t.dataset.num ? Number(t.dataset.val) : t.dataset.val;
+    setPath(S, t.dataset.set, v); efeitosColaterais(t.dataset.set); salvar(); atualizar(); return;
+  }
+  if (t.dataset.remove != null) {
+    S.compras.fornecedores.splice(Number(t.dataset.remove), 1);
+    renderFornecedores(); salvar(); atualizar(); return;
+  }
+  switch (t.id) {
+    case 'btnAddSup':
+      if (S.compras.fornecedores.length < 6) {
+        S.compras.fornecedores.push(fornecedorPadrao('Fornecedor ' + String.fromCharCode(65 + S.compras.fornecedores.length), 'regular', 0, 0, 0));
+        renderFornecedores(); salvar(); atualizar();
+      }
+      break;
+    case 'btnRestaurar': {
+      const a = ANOS[S.params.ano];
+      Object.assign(S.params, { cbs: a.cbs, ibsUF: a.ibsUF, ibsMun: a.ibsMun, is: a.is, fPC: a.fPC, fICMS: a.fICMS, teste2026: true, reducao: 0 });
+      preencher($('#tab-parametros')); salvar(); atualizar(); toast('Alíquotas de ' + S.params.ano + ' restauradas.');
+      break;
+    }
+    case 'btnPuxar': {
+      const w = R.compras.win;
+      S.preco.custoNovo = Math.round(w.uLiq * 100) / 100;
+      S.preco.credito = Math.round(w.uCredito * 100) / 100;
+      preencher($('#tab-precificacao')); salvar(); atualizar();
+      toast(`Custo de ${w.nome} aplicado: ${brl(w.uLiq)} por unidade.`);
+      break;
+    }
+    case 'btnTheme': S.ui.theme = S.ui.theme === 'dark' ? 'light' : 'dark'; aplicarTema(); salvar(); desenharGraficos(); break;
+    case 'btnNova':
+      if (confirm('Começar uma nova simulação? Os dados atuais serão substituídos pelos valores de exemplo.')) {
+        const tema = S.ui.theme; S = estadoPadrao(); S.ui.theme = tema; salvar(); montarTudo(); toast('Nova simulação iniciada.');
+      }
+      break;
+    case 'btnExport': exportarJSON(); break;
+    case 'btnPrint': irPara('relatorio'); desenharGraficos(); setTimeout(() => window.print(), 150); break;
+  }
+});
+
+function exportarJSON() {
+  const r = R;
+  const dados = {
+    ferramenta: 'Calculadora da Reforma Tributária: Compras e Precificação',
+    geradoEm: new Date().toISOString(),
+    entradas: S,
+    resultados: {
+      aliquotasEfetivas: aliquotas(),
+      fornecedores: r.compras.rows.map(x => ({ nome: x.nome, regime: x.regime, valorPago: x.bruto, credito: x.credito, custoLiquido: x.liquido, custoAjustadoPrazo: x.vp, custoUnitario: x.uLiq, precoEmpate: x.empate })),
+      melhorCompra: r.compras.win.nome,
+      precoHoje: r.hoje.final, precoNovoSemJornada: r.novo.final, precoNovoComJornada: r.novoJ.final,
+      efeitos: r.efeitos, jornada: r.jor
+    }
+  };
+  try {
+    const blob = new Blob([JSON.stringify(dados, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const nome = (S.relatorio.cliente || 'simulacao').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '-').toLowerCase();
+    a.href = url; a.download = `reforma-${nome}-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast('Arquivo JSON exportado.');
+  } catch (e) { toast('Não foi possível exportar neste navegador.'); }
+}
+
+/* Tooltips: funcionam com mouse, teclado e toque */
+const tt = $('#tooltip');
+function mostrarTip(el) {
+  tt.textContent = el.dataset.tip; tt.classList.add('show');
+  const r = el.getBoundingClientRect(), tw = tt.offsetWidth, th = tt.offsetHeight;
+  let left = r.left + r.width / 2 - tw / 2;
+  left = Math.max(8, Math.min(left, window.innerWidth - tw - 8));
+  let top = r.top - th - 10;
+  if (top < 8) top = r.bottom + 10;
+  tt.style.left = left + 'px'; tt.style.top = top + 'px';
+}
+const esconderTip = () => tt.classList.remove('show');
+document.addEventListener('mouseover', e => { const el = e.target.closest('[data-tip]'); if (el) mostrarTip(el); });
+document.addEventListener('mouseout', e => { if (e.target.closest('[data-tip]')) esconderTip(); });
+document.addEventListener('focusin', e => { if (e.target.matches('.tip')) mostrarTip(e.target); });
+document.addEventListener('focusout', e => { if (e.target.matches && e.target.matches('.tip')) esconderTip(); });
+document.addEventListener('touchstart', e => { const el = e.target.closest('[data-tip]'); if (el) mostrarTip(el); else esconderTip(); }, { passive: true });
+window.addEventListener('scroll', esconderTip, { passive: true });
+
+let rsz;
+window.addEventListener('resize', () => { clearTimeout(rsz); rsz = setTimeout(() => { if (S.ui.tab === 'relatorio') desenharGraficos(); }, 150); });
+window.addEventListener('beforeprint', desenharGraficos);
+
+montarTudo();
+</script>
+</body>
+</html>
